@@ -69,6 +69,16 @@ $env:RAGAS_JUDGE_MODEL = 'qwen3.5:4b-q4_K_M'
 
 De agent gebruikt 36 recepten. Bouw de zoekindexen opnieuw met `recipe_search.py build` wanneer de recepten of de indexindeling wijzigen. De [vaste agentbenchmark](../data/evaluation.json) bevat 20 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` vergelijkt de 12 zoekvragen met positief bronbewijs en 11 aanvullende zoekvragen, zonder recept- of dieetfilter. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de [eerdere zoekvergelijking](RAPPORT.md#receptendataset-en-chunking) staan bij de projectdocumentatie.
 
+Voor de vergelijking met parent-child chunking bouw je ook de experimentele index. Gebruik dezelfde virtuele omgeving en voer de commando's uit vanuit de repository-root.
+
+```powershell
+python recipe_search.py build
+python recipe_search.py build --strategy parent-child
+python -m scripts.compare_chunking --parent-child --output reports/parent-child-local.json
+```
+
+Met `python recipe_search.py search "Hoe wordt het water verdeeld over de kerriepasta en de rest van de curry?" --strategy parent-child` zie je de gevonden kleine fragmenten en de bijbehorende volledige secties. Zie de [meetresultaten](RAPPORT.md#parent-child-chunking).
+
 ### Volgende stappen
 
 Oefen de portievraag, het herschalen van de curry, een uitgeschreven eenheidsconversie en de Broncontrole. Neem de eigen code-review en de [GenAI-verantwoording](RAPPORT.md#genai-disclosure) mee. [Draaiboek en oefenvragen](VERDEDIGING.md)

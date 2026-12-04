@@ -204,6 +204,30 @@ De gebruikte technieken, redenen en lesbronnen staan in [PROJECTKEUZES.md](PROJE
 
 **Nieuwe foutgevallen.** De vrije vraag naar recepten zonder zuivel haalde aanvankelijk drie recepten op met het label `bevat zuivel`. Bij “Hoeveel kilogram is 250 gram?” koos de lokale agent de zoekroute. De index gebruikt nu bij expliciete dieetvragen een Qdrant-filter op de bestaande dieettags. Bij een vraag zonder zuivel gebruiken we de veganistische labels als beperkte selectie. De agent herleidt uitgeschreven massa-eenheden tot `g` en `kg` voordat hij de MCP-tool aanroept. Een vraag over één herkend recept gebruikt de gewone bronzoekroute.
 
+### Parent-child chunking
+
+**27 november 2026.** De gebruiker koos parent-child als derde te testen methode. Codex hielp met implementatie, controlevragen, uitvoering en rapportering. PowerPoint 1, dia 33, gaf het principe. Per ingrediënt, bereidingsstap, vervanging of overzicht bewaren we een klein zoekfragment. Qdrant groepeert resultaten per receptsectie. Elk van de maximaal drie resultaten geeft de volledige sectie terug, met het best passende kleine fragment als uitleg van de match.
+
+### Meting en resultaat
+
+De [herhaalcommando's](VOORTGANG.md#uitgebreide-receptendataset) gebruiken alle 36 recepten, het bestaande embeddingmodel en Qdrant. De drie methodes kregen dezelfde 18 oorspronkelijke vragen en daarna [zes vragen over meerdere stappen](../data/parent_child_checks.json). Beide tests zochten zonder receptfilter. De score telt vragen waarvoor de fragmenten samen al het afgesproken bewijs bevatten. Contextlengte is het gemiddelde aantal tekens van de teruggegeven tekst. De zoektijd is de mediaan van drie herhalingen per vraag en daarna de mediaan over de vragen. Die tijd omvat query-embedding en zoeken in een warme index.
+
+| Methode | Indexfragmenten | Bestaande vragen met bewijs in top 3 | Meerstapsvragen met bewijs in top 3 | Contexttekens per vraag, bestaand / meerstaps | Zoektijd, bestaand / meerstaps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Op tokenlengte | 106 | 13/18 | 3/6 | 772 / 743 | 20,51 / 29,37 ms |
+| Per receptonderdeel | 133 | 14/18 | 3/6 | 548 / 536 | 20,28 / 30,41 ms |
+| Parent-child | 423 | 16/18 | 5/6 | 816 / 801 | 40,39 / 44,80 ms |
+
+Bij *Hoe lang rust het deeg voor de koulourakia, en op welke temperatuur bak ik de koekjes?* vond parent-child eerst stap 2 met **60 minuten rusttijd**. Het resultaat gaf de volledige bereidingssectie terug, inclusief stap 3 met **150 °C**. Zo stond het volledige bewijs op plek 1. Met receptsecties kwam al het bewijs pas samen op plek 3 en met tokenchunks op plek 4.
+
+De vraag naar de twee waterhoeveelheden in de curry kreeg met parent-child pas op plek 5 het volledige bewijs als de zoeker alle recepten mocht doorzoeken. Met het bestaande receptfilter in de agent gaf de gevonden bereidingssectie wel **45 ml en 375 ml** terug. Ook bij parent-child bleef de bloemkoolvervanging buiten de top 10 van de zoektest zonder filter.
+
+**Keuze.** Receptsecties blijven de standaard. Parent-child is lokaal beschikbaar als experiment. De extra zoekdekking gaat samen met gemiddeld ongeveer 49% meer tekst. Deze test meet bronbewijs en lokale zoektijd. Een live vergelijking van de gegenereerde antwoorden, prompttokens en Ragas-scores staat nog open.
+
+**Gecontroleerd.** Alle drie de indexen zijn opgebouwd. Iedere oudersectie komt maximaal één keer in de resultaten voor. Het receptfilter beperkt de resultaten, een onbekende recept-ID geeft een lege lijst en de bestaande MCP-route schaalt 420 ml water nog steeds naar 735 ml. De repositorycontrole en `git diff --check` zijn uitgevoerd.
+
+**Volgende fasen.** Noteer per fase de datum, het projectwerk onder de naam van de projectauteur, de gemaakte keuze en het testresultaat. Vermeld eventueel GenAI-gebruik apart en werk de MVP-checklist bij.
+
 **Zoekvergelijking.** De 36 recepten en de vaste 20 agentvragen zijn behouden. De zoekvergelijking zonder receptfilter kreeg vier vragen over andere recepten. Receptsecties vonden volledig bewijs in de top drie bij 19/23 vragen. Bij tokenchunks was dat 17/23. Op de vier nieuwe vragen was het 4/4 met secties en 3/4 met tokens. Voor de melk in de wentelteefjes leverden tokenchunks binnen de opgehaalde tien fragmenten geen volledig bewijs. Het resultaat zegt iets over deze vraagset en over de keuze van chunking bij gelijkblijvende embeddings.
 
 **Lokale en live controle.** Beide methodes haalden lokaal en live 20/20 verwachte routes en 6/6 verwachte MCP-uitkomsten. Volledig bewijs in de top drie bleef 11/12 met tokens en 12/12 met secties. De verse Groq-antwoorden zijn met Codex naast de referenties gelegd. Bij secties kwamen de gevraagde kernfeiten bij alle twaalf vragen overeen. Bij tokenchunks bleef de ricottahoeveelheid buiten de top drie en het model meldde dat de gevonden informatie ontoereikend was. Op de watervraag gebruikten beide methodes de bronregel met 420 ml. Alle twaalf schermtests, zeven gesimuleerde Groq-protocoltests en zeven lokale integratietests slaagden. De vier echte Groq-schermcontroles gaven 4 porties, 735 ml water, 0,25 kg en drie verschillende veganistische receptsuggesties. De ruwe uitkomsten staan lokaal in `reports/mvp-afwerking-*.json`.
