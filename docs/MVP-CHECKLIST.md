@@ -22,13 +22,14 @@ De percentages hieronder zijn de gewichten van de beoordelingscriteria. De verei
 
 ## 3. Evaluatie · 20%
 
-- [x] Leg 20 controlevragen vast en controleer de referenties tegen de recepten, de portieberekeningen en de g ↔ kg-conversie.
+- [x] Leg 27 controlevragen vast en controleer de referenties tegen de recepten, de portieberekeningen en de g ↔ kg-conversie. Zeven nieuwe zoekvragen dekken aanvullende recepten.
 - [x] Meet beide chunkmethodes lokaal en controleer per vraag de route, opgehaalde bronnen, tooluitkomst en het antwoord.
 - [x] Meet Context Precision, Context Recall en Faithfulness live met Ragas en vergelijk de antwoorden met de referenties. Ragas scoorde negen van de elf zoekvragen per methode op de drie proefrecepten. De [foutanalyse](RAPPORT.md#eerste-proef-met-drie-recepten) behandelt de overige vragen.
 - [x] Breid de agent-evaluatie uit met vragen over de nieuwe recepten. Controleer ook of de agent het juiste recept ophaalt als het gevraagde detail ontbreekt.
 - [x] Herhaal de live meting op de 36 recepten. Ragas scoorde tien van twaalf beantwoordbare zoekvragen per methode. Beide antwoorden meldden terecht dat de yoghurtcakebron geen bakvormmaat vermeldt. [Uitgebreide evaluatie](RAPPORT.md#evaluatie-met-36-recepten)
 - [x] Controleer de vier bekende fouten op de standaardmethode na de agentwijzigingen. [MVP-meting](RAPPORT.md#mvp-oplevering)
 - [ ] Vul de ontbrekende Ragas-nameting aan zodra Groq-quotum beschikbaar is. Qwen scoorde 10/12 met tokenchunks en 0/12 met receptsecties voor elk van de drie metrieken. De live agentrun is volledig. [Nameting](RAPPORT.md#live-nameting-op-de-mvp)
+- [ ] Vergelijk Groq-antwoordtemperaturen `0`, `0.3` en `0.7` op dezelfde vragen. Beoordeel antwoordfeiten en, zodra Ragas-quotum beschikbaar is, de drie Ragas-scores; houd de router en beoordelaar op temperatuur `0`.
 
 ## 4. Inference, metingen en lokale interface · 10%
 

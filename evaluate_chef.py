@@ -121,8 +121,8 @@ async def score_ragas(metrics, case, state):
     return scores, errors
 
 
-async def evaluate(cases, strategy, groq=None, metrics=None):
-    agent = build_agent(groq, strategy=strategy)
+async def evaluate(cases, strategy, groq=None, metrics=None, temperature=0.0):
+    agent = build_agent(groq, strategy=strategy, temperature=temperature)
     rows = []
     for case in cases:
         partial = {}
@@ -223,7 +223,7 @@ async def evaluate(cases, strategy, groq=None, metrics=None):
     return {"summary": summary, "cases": rows}
 
 
-async def benchmark(api_key, *, with_ragas=True, case_ids=None):
+async def benchmark(api_key, *, with_ragas=True, case_ids=None, temperature=0.0):
     case_data = CASES.read_bytes()
     cases = json.loads(case_data)
     if case_ids:
@@ -232,6 +232,8 @@ async def benchmark(api_key, *, with_ragas=True, case_ids=None):
     report = {
         "mode": "groq_ragas" if with_ragas else "groq" if api_key else "local",
         "ragas_executed": with_ragas,
+        "answer_temperature": temperature if api_key else None,
+        "router_temperature": 0.0 if api_key else None,
         "embedding_model": MODEL_NAME,
         "recipes_sha256": sha256(RECIPES_PATH.read_bytes()).hexdigest(),
         "evaluation_sha256": sha256(case_data).hexdigest(),
@@ -246,7 +248,7 @@ async def benchmark(api_key, *, with_ragas=True, case_ids=None):
         async with client_context as client:
             for strategy in STRATEGIES:
                 print(f"{'Groq' if api_key else 'Lokale'} benchmark: {strategy}", flush=True)
-                report["strategies"][strategy] = await evaluate(cases, strategy, client)
+                report["strategies"][strategy] = await evaluate(cases, strategy, client, temperature=temperature)
         return report
 
     from openai import AsyncOpenAI
@@ -268,7 +270,9 @@ async def benchmark(api_key, *, with_ragas=True, case_ids=None):
         }
         for strategy in STRATEGIES:
             print(f"Ragas-benchmark: {strategy}", flush=True)
-            report["strategies"][strategy] = await evaluate(cases, strategy, agent_client, metrics)
+            report["strategies"][strategy] = await evaluate(
+                cases, strategy, agent_client, metrics, temperature=temperature,
+            )
     return report
 
 
@@ -279,12 +283,18 @@ def main():
     live.add_argument("--groq", action="store_true", help="Gebruik Groq alleen voor de agent.")
     parser.add_argument("--case", action="append", choices=[case["id"] for case in json.loads(CASES.read_bytes())],
                         help="Draai alleen deze vraag. Mag herhaald worden.")
+    parser.add_argument("--temperature", type=float, default=0.0,
+                        help="Temperatuur voor gegenereerde agentantwoorden (0-2; standaard 0).")
     parser.add_argument("--output", type=Path, help="Schrijf de resultaten per vraag naar dit JSON-bestand.")
     args = parser.parse_args()
+    if not 0 <= args.temperature <= 2:
+        parser.error("Kies een temperatuur tussen 0 en 2.")
+    if args.temperature != 0 and not (args.ragas or args.groq):
+        parser.error("--temperature vereist --groq of --ragas.")
     key = os.environ.get("GROQ_API_KEY") if args.ragas or args.groq else None
     if (args.ragas or args.groq) and not key:
         parser.error("Stel GROQ_API_KEY in voor een live benchmark.")
-    report = asyncio.run(benchmark(key, with_ragas=args.ragas, case_ids=args.case))
+    report = asyncio.run(benchmark(key, with_ragas=args.ragas, case_ids=args.case, temperature=args.temperature))
     for strategy, results in report["strategies"].items():
         print(f"{strategy}: {json.dumps(results['summary'])}")
     if args.output:

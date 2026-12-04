@@ -57,9 +57,13 @@ $env:RAGAS_JUDGE_MODEL = 'qwen/qwen3.8-27b'
 
 Het ingestelde beoordelaarsmodel is hetzelfde als bij de [nulmeting op 36 recepten](RAPPORT.md#evaluatie-met-36-recepten). `scored` en `total` geven het aantal gescoorde en verwachte bronvragen per metriek aan. De benchmark bewaart voltooide resultaten als één vraag of Ragas-metriek faalt. Gebruik `--groq --case curry-water --case lasagne-ricotta` voor een korte live agentcontrole. De meetuitvoer blijft lokaal. [Groq-limieten](https://console.groq.com/docs/rate-limits)
 
+Voor Ragas bij een andere antwoordtemperatuur voeg je bijvoorbeeld `--temperature 0.3` toe aan `evaluate_chef.py --ragas`; de beoordelaar zelf blijft op 0.
+
+Met `--temperature` kun je de antwoordgeneratie vergelijken, bijvoorbeeld `--groq --temperature 0 --output reports/groq-t0.json` en `--groq --temperature 0.3 --output reports/groq-t03.json`. De router en Ragas-beoordelaar blijven op temperatuur 0; zo verandert alleen de formulering van antwoorden. Gebruik in elke run dezelfde vragen en herhaal elke instelling vanwege variatie in modelantwoorden. De agentbenchmark bevat nu 27 vragen, waarvan zeven extra zoekvragen over recepten uit de uitgebreide dataset.
+
 ### Uitgebreide receptendataset
 
-De agent gebruikt nu 36 recepten. Bouw na een wijziging in de dataset beide indexen opnieuw met `recipe_search.py build`. De [actuele agentbenchmark](../data/evaluation.json) bevat 20 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` meet met de huidige testset alleen de 12 zoekvragen met positief bronbewijs en de 7 aanvullende zoekvragen. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de resultaten van de [eerdere zoekvergelijking](RAPPORT.md#receptendataset-en-chunking) staan bij de projectdocumentatie.
+De agent gebruikt nu 36 recepten. Bouw na een wijziging in de dataset beide indexen opnieuw met `recipe_search.py build`. De [actuele agentbenchmark](../data/evaluation.json) bevat 27 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` meet de 19 zoekvragen met positief bronbewijs; de zeven extra vragen uit `retrieval_checks.json` zijn ook opgenomen in de agentbenchmark en tellen niet dubbel. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de resultaten van de [eerdere zoekvergelijking](RAPPORT.md#receptendataset-en-chunking) staan bij de projectdocumentatie.
 
 ### Volgende stappen
 

@@ -181,3 +181,21 @@ De gebruikte technieken, redenen en lesbronnen staan in [PROJECTKEUZES.md](PROJE
 Voor mijn deel heb ik Codex gebruikt bij de implementatie, de testcode, de technische controles en het herschrijven van dit rapport. Bij de andere werkpakketten is Codex ook gebruikt voor code, data, metingen en foutanalyse. De genoemde controles zijn met AI-hulp uitgevoerd.
 
 Mijn interface is technisch afgerond. Ik moet de code nog zelf nalopen en de demo en uitleg oefenen. Het precieze GenAI-beleid van de opleiding moet nog gecontroleerd worden; de opdracht verwijst daarvoor naar een apart beleid.
+## 4 december 2026 | Uitbreiding agent-evaluatie en temperatuurinstelling
+
+**Doel.** De agentbenchmark kreeg zeven extra zoekvragen uit `data/retrieval_checks.json`. Ze testen zeven recepten uit de uitgebreide dataset via dezelfde LangGraph-agent, met vaste referentieantwoorden en bronbewijzen. De bestaande 20 vragen blijven behouden; de actuele set telt 27. De aparte `scripts.compare_chunking`-meting sluit deze zeven vragen uit de extra lijst uit op basis van hun ID, zodat ze niet dubbel tellen.
+
+**Lokale meting.** `python evaluate_chef.py --output reports/evaluation-expanded-local.json` draaide beide chunkmethodes op de 27 vragen en de 36 recepten. Geen Groq- of Ragas-aanroep is gebruikt.
+
+| Meting | Tokenchunks | Receptsecties |
+| --- | ---: | ---: |
+| Juiste route | 27/27 | 27/27 |
+| Juiste gecontroleerde MCP-uitkomst | 6/6 | 6/6 |
+| Volledig bewijs op plek 1 | 8/19 | 12/19 |
+| Volledig bewijs in de top 3 | 18/19 | 19/19 |
+
+De fout in de tokenindex betrof de ricottavraag: het recept zat in de opgehaalde resultaten, maar het fragment met de hoeveelheid stond buiten de top 3. De resultaten beschrijven de uitgebreide set; ze vergelijken geen voor- en nameting op identieke vragen.
+
+**Temperatuur als experimentele instelling.** `chef_agent.py` en `evaluate_chef.py` accepteren nu `--temperature` voor door Groq gegenereerde antwoorden. De standaard blijft `0`. De router en de Ragas-beoordelaar blijven op `0`, zodat een vergelijking alleen de antwoordgeneratie varieert. Gebruik dezelfde vragen, modelversie en index voor de runs; bewaar iedere uitvoer onder een eigen bestandsnaam en herhaal elke instelling vanwege variatie in modelantwoorden. Een live vergelijking van temperaturen `0`, `0.3` en `0.7` is nog niet uitgevoerd omdat er tijdens deze fase geen `GROQ_API_KEY` beschikbaar was. De lokale benchmark hierboven zegt niets over het effect van temperatuur.
+
+**Bijdrage en controles.** Codex voegde de zeven testgevallen, de temperatuurinstelling en een gesimuleerde controle toe die verifieert dat de router op 0 blijft terwijl de antwoordtemperatuur verandert. De lokale benchmark, chunkvergelijking, repositorycontrole, whitespacecontrole, zes integratietests en twaalf interfacetests slaagden. De live modeluitkomst en Ragas-scores bij wisselende temperaturen vragen nog om controle met een geldige sleutel.
