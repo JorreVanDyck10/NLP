@@ -89,3 +89,17 @@ Het rapport bevat mijn bijdrage in de ik-vorm en het gezamenlijke werk in de wij
 | Normalisatie van `gram` en `kilogram` en varianten | Eenduidige g ↔ kg-vragen belanden ook met uitgeschreven eenheden bij de bestaande MCP-tool. Het toolschema blijft `g` of `kg`. Lesbasis is PowerPoint 1, dia’s 67–72 over routekeuze en toolargumenten. [Agentcode](../chef_agent.py) · [Integratiecheck](../scripts/test_integration.py) |
 | Vaste live agentuitvoer en afzonderlijke Ragas-beoordeling | We bewaren antwoorden en fragmenten vóór de beoordeling. `--score-report` bewaart de ingevulde metrieken per vraag en kan met dezelfde beoordelaar hervatten. Daarmee herhalen we bij quotumproblemen alleen het ontbrekende oordeel. Lesbasis is PowerPoint 1, dia’s 79 en 82–83. [Benchmarkcode](../evaluate_chef.py) · [Meetcommando’s](VOORTGANG.md#live-benchmark-met-groq-en-ragas) |
 | Lokale Ollama-beoordelaar voor dezelfde twee live runs | Beide Groq-beoordelaars botsten op hun daglimiet. Ragas kan de bevroren Groq-agentuitvoer ook lokaal scoren met `qwen3.5:4b-q4_K_M`. Binnen die run gebruiken beide chunkmethodes dezelfde beoordelaar. Resultaten krijgen een apart bestand met de provider en het model. [Meetcommando’s](VOORTGANG.md#live-benchmark-met-groq-en-ragas) |
+
+## 4 december 2026 | Eerste implementatie van Safety Rails
+
+| Wat gebruiken we? | Waarvoor en waarom? |
+| --- | --- |
+| Afzonderlijke module `safety_rails.py` | Bundelt de eerste veiligheidscontroles buiten de agentlogica. Zo blijven de controles afzonderlijk testbaar en onderhoudbaar. |
+| Inputvalidatie | Controleert op lege invoer, te lange vragen, een beperkte reeks promptinjectiepatronen en bepaalde vragen buiten het kookdomein. De patroonherkenning is voorlopig beperkt en herkent niet alle formuleringen. |
+| Outputcontrole | Controleert op lege of te lange antwoorden en op enkele herkenbare patronen voor API-sleutels en privésleutels. Dit is geen volledige controle op gevoelige informatie. |
+| Eerste allergeencontrole | Vergelijkt herkende allergieën in de vraag met een beperkte lijst ingrediënten in het antwoord. De herkenning is uitgebreid voor acht allergenengroepen en rechtstreeks getest met verschillende formuleringen. De controle blijft gebaseerd op tekstpatronen en biedt geen garantie dat een recept veilig is voor iemand met een allergie. |
+| NeMo Guardrails 0.25.0 | De bibliotheek is aan de afhankelijkheden toegevoegd en geïnstalleerd. Ze is momenteel nog niet geïntegreerd in de uitvoeringsketen van de agent. De actieve controles zijn eigen Python-functies in `safety_rails.py`. |
+| Integratie in `chef_agent.py` | De invoercontrole gebeurt vóór de agent wordt aangeroepen. Na de agentuitvoering volgen de output- en allergeencontroles. Geblokkeerde gevallen worden in de trace vermeld. |
+| Verdere validatie | De eerste UI-tests brachten beperkingen aan het licht bij promptinjecties en allergeendetectie. Verdere tests en verbeteringen zijn nodig voordat de veiligheidscontroles als betrouwbaar kunnen worden beschouwd. |
+
+De huidige implementatie is een eerste veiligheidslaag en geen volledige beveiligingsoplossing. Vooral de detectie van promptinjecties, allergenen en voedselveiligheidsrisico's vraagt verdere uitwerking. De installatie van NeMo Guardrails betekent op zichzelf niet dat de bibliotheek al actief controles uitvoert.

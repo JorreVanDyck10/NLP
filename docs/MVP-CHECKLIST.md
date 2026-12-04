@@ -8,6 +8,8 @@ Deze checklist volgt de oplevercriteria voor de Ollama-demo en de agent. De voor
 
 De percentages hieronder zijn de gewichten van de beoordelingscriteria. De vereisten staan in de opdracht-pdf. Bewaar het lesmateriaal in een eigen lokale map buiten Git.
 
+De aanvullende functies en resultaten staan in [EXTRA-CHECKLIST.md](EXTRA-CHECKLIST.md).
+
 ## 1. Recepten en chunking · 25%
 
 - [x] Maak vijf voorbeeldrecepten en een lokale LlamaIndex-vectorindex.
