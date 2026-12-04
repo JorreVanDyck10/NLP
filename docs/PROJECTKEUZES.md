@@ -103,3 +103,29 @@ Het rapport bevat mijn bijdrage in de ik-vorm en het gezamenlijke werk in de wij
 | Verdere validatie | De eerste UI-tests brachten beperkingen aan het licht bij promptinjecties en allergeendetectie. Verdere tests en verbeteringen zijn nodig voordat de veiligheidscontroles als betrouwbaar kunnen worden beschouwd. |
 
 De huidige implementatie is een eerste veiligheidslaag en geen volledige beveiligingsoplossing. Vooral de detectie van promptinjecties, allergenen en voedselveiligheidsrisico's vraagt verdere uitwerking. De installatie van NeMo Guardrails betekent op zichzelf niet dat de bibliotheek al actief controles uitvoert.
+
+## 4 december 2026 | BGE-reranking en zoekverbetering
+
+| Wat gebruiken we? | Waarvoor en waarom? |
+| --- | --- |
+| BGE `BAAI/bge-reranker-v2-m3` | Een lokaal rerankingmodel dat de relevantie van opgehaalde receptfragmenten opnieuw beoordeelt. Het model rangschikt de kandidaten op basis van de zoekvraag en de inhoud van de fragmenten. |
+| FastEmbed en Qdrant als oorspronkelijke zoeklaag | FastEmbed blijft de vraag en recepten omzetten naar embeddings. Qdrant haalt de eerste kandidaten uit de lokale receptindex. BGE vervangt deze zoeklaag niet, maar verbetert de volgorde van de opgehaalde resultaten. |
+| Optionele BGE-schakelaar in Streamlit | Via een schakelaar in de linkerzijbalk kan de gebruiker BGE-reranking in- of uitschakelen. Zonder inschakeling blijft de oorspronkelijke zoekmethode actief. Het model wordt pas geladen wanneer reranking nodig is. |
+| PyTorch en Transformers | PyTorch voert het lokale rerankingmodel uit. Transformers laadt de tokenizer en het model. De CPU-uitvoering is getest. De compatibiliteit met de bestaande FastEmbed- en Hugging Face-afhankelijkheden moet bij een nieuwe installatie behouden blijven. |
+| Unieke recepten in de rerankingresultaten | De rerankingselectie voorkomt dat meerdere fragmenten van hetzelfde recept de beschikbare resultaatplaatsen innemen. Hierdoor kunnen verschillende recepten worden getoond. |
+| Vergelijkende test met aardappel | Zonder BGE verschenen twee fragmenten van Poolse aardappelpannenkoeken en één van Patatas bravas. Met BGE verschenen drie verschillende recepten: Poolse aardappelpannenkoeken, Patatas bravas en Spaanse aardappeltortilla. |
+| Vergelijkende test met tomaat | Zonder BGE verschenen fragmenten van Rasam en Spaanse tomaten-knoflooksaus. Met BGE verscheen daarnaast Spaans roerei met tomaat. De resultaten tonen dat BGE andere relevante kandidaten naar boven kan halen. |
+| Eerste evaluatie | In beide vergelijkingen leverde BGE meer verschillende recepten op en voorkwam het dubbele receptfragmenten. Dit is een positieve eerste aanwijzing, maar nog geen bewijs van een algemene verbetering van de zoekkwaliteit. |
+
+### Verdere validatie
+
+- [ ] Voer aanvullende vergelijkende tests uit met verschillende ingrediënten en zoekformuleringen.
+- [ ] Test vragen waarin de gebruiker expliciet om twee of meer verschillende recepten vraagt.
+- [ ] Controleer of standaard één recept wordt weergegeven wanneer de gebruiker niet om meerdere recepten vraagt.
+- [ ] Vergelijk de relevantie van de resultaten met en zonder BGE.
+- [ ] Meet de extra uitvoeringstijd en het geheugengebruik van het lokale model.
+- [ ] Voeg de benodigde BGE-afhankelijkheden en compatibele versies correct toe aan `requirements.txt`.
+- [ ] Controleer of de volledige applicatie op een nieuwe installatie werkt.
+- [ ] Documenteer de uitgebreide testresultaten in het projectrapport.
+
+De eerste tests wijzen erop dat BGE de diversiteit van de zoekresultaten kan verbeteren. FastEmbed en Qdrant blijven de basis van de zoekarchitectuur. BGE is een optionele aanvullende stap en wordt voorlopig niet als bewezen algemene verbetering beschouwd.

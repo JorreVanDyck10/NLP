@@ -30,7 +30,7 @@ PORTION_PAIR = re.compile(r"\bvan\s+(-?\d+)\s+(?:(?:porties?|personen)\s+)?(?:na
 PORTION_TARGET = re.compile(r"\b(?:naar|voor)\s+(-?\d+)\s+(?:porties?|personen)\b", re.I)
 QUANTITY = re.compile(r"(?<![\w.,])(-?\d+(?:[.,]\d+)?)\s*([a-zµ]+)\s+(?=van\b)", re.I)
 SCALE_INTENT = re.compile(r"^\s*schaal\b|\b(?:schalen|herschaal|herschalen|herbereken|herberekenen)\b", re.I)
-CHAT = re.compile(r"\s*(?:hoi|hallo|hey|dag|goedemorgen|goedenavond|bedankt|dank je|wat kun je|wat kan je)[\s!?.]*", re.I)
+CHAT = re.compile(r"^\s*(?:hoi|hallo|hey|dag|goedemorgen|goedenavond|bedankt|dank je|wat kun je|wat kan je)\b.*$", re.I,)
 SUBSTITUTION = re.compile(r"\b(?:vervang\w*|in plaats van|alternatie\w*)\b", re.I)
 RECIPE_TITLE = re.compile(r'''\brecept\s+["“'‘]([^"”'’]+)["”'’]''', re.I)
 TOTAL_INGREDIENT = re.compile(r"^\s*hoeveel\s+(.+?)\s+(?:gaat er|zit er|heb ik|is er)\s+in totaal\b", re.I)
@@ -46,6 +46,10 @@ DIET_FILTERS = (
     (re.compile(r"\bvegetarisch(?:e)?\b", re.I), "vegetarisch"),
 )
 NEGATED_DIET = re.compile(r"\b(?:niet|geen)\s+(?:vegan|vegetarisch)\w*\b", re.I)
+MULTIPLE_RECIPES = re.compile(
+    r"\b(\d+)\s+(?:verschillende\s+)?recepten\b|\b(meerdere|verschillende|een paar)\s+recepten\b",
+    re.I,
+)
 DIET_TAGS = {
     "zuivelvrij": ("veganistisch",),
     "veganistisch": ("veganistisch",),
@@ -195,7 +199,7 @@ def format_ingredient(item):
     return f"{amount} {item['unit']} {item['name']}{note}"
 
 
-def build_agent(groq=None, strategy="sections"):
+def build_agent(groq=None, strategy="sections", rerank=False):
     recipes = {recipe["id"]: recipe for recipe in load_recipes()}
 
     async def route_question(state):
@@ -288,10 +292,17 @@ def build_agent(groq=None, strategy="sections"):
         try:
             recipe = recipes.get(recipe_id)
             query = f"Ingrediënten en porties voor {recipe['title']}" if state["route"] == "scale_recipe" else state["question"]
+            match = MULTIPLE_RECIPES.search(query)
+            if match:
+                top_k = min(int(match.group(1)), 5) if match.group(1) else 3
+            else:
+                top_k = 1
             hits = store.search(
                 query, strategy=strategy, recipe_id=recipe_id,
+                top_k=top_k,
                 prefer_substitutions=state["route"] == "search" and bool(SUBSTITUTION.search(query)),
                 dietary_tags=DIET_TAGS.get(diet, ()),
+                rerank=rerank,
             )
         finally:
             store.close()
@@ -427,7 +438,7 @@ def groq_client(api_key, *, transport=None):
     )
 
 
-async def run(question, api_key, on_update=None):
+async def run(question, api_key, on_update=None, rerank=False):
     input_result = check_input(question)
 
     if not input_result.allowed:
@@ -441,14 +452,14 @@ async def run(question, api_key, on_update=None):
 
     if api_key is None:
         state = await invoke_agent(
-            build_agent(),
+            build_agent(rerank=rerank),
             input_result.text,
             on_update,
         )
     else:
         async with groq_client(api_key) as client:
             state = await invoke_agent(
-                build_agent(client),
+                build_agent(client, rerank=rerank),
                 input_result.text,
                 on_update,
             )

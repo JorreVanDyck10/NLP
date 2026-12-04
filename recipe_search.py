@@ -8,11 +8,16 @@ from fastembed import TextEmbedding
 from llama_index.core.node_parser import TokenTextSplitter
 from qdrant_client import QdrantClient, models
 
+import torch
+from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
 
 ROOT = Path(__file__).resolve().parent
 RECIPES_PATH = ROOT / "data" / "recipes.json"
 INDEX_PATH = ROOT / ".recipe-index"
 MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+RERANKER_MODEL = "BAAI/bge-reranker-v2-m3"
+RERANKER_CANDIDATES = 10
 STRATEGIES = ("tokens", "sections")
 
 
@@ -83,6 +88,8 @@ class RecipeSearch:
 
         self.client = QdrantClient(path=str(index_path))
         self.embedding = None
+        self.reranker_tokenizer = None
+        self.reranker_model = None
 
     def close(self):
         self.client.close()
@@ -96,6 +103,60 @@ class RecipeSearch:
         if self.embedding is None:
             self.embedding = TextEmbedding(model_name=MODEL_NAME, threads=2)
         return self.embedding
+
+    def reranker(self):
+        if self.reranker_model is None:
+            torch.set_num_threads(4)
+            self.reranker_tokenizer = AutoTokenizer.from_pretrained(RERANKER_MODEL)
+            self.reranker_model = AutoModelForSequenceClassification.from_pretrained(
+                RERANKER_MODEL
+            )
+            self.reranker_model.eval()
+
+        return self.reranker_tokenizer, self.reranker_model
+
+    def rerank(self, question, results, top_k):
+        if not results:
+            return results
+
+        tokenizer, model = self.reranker()
+        pairs = [[question, result["text"]] for result in results]
+
+        inputs = tokenizer(
+            pairs,
+            padding=True,
+            truncation=True,
+            max_length=512,
+            return_tensors="pt",
+        )
+
+        with torch.inference_mode():
+            scores = model(**inputs).logits.view(-1).float().tolist()
+
+        reranked = [
+            {**result, "rerank_score": score}
+            for result, score in zip(results, scores, strict=True)
+        ]
+
+        reranked.sort(
+            key=lambda result: result["rerank_score"],
+            reverse=True,
+        )
+
+        unique_results = []
+        seen_recipes = set()
+
+        for result in reranked:
+            recipe_id = result["recipe_id"]
+
+            if recipe_id not in seen_recipes:
+                seen_recipes.add(recipe_id)
+                unique_results.append(result)
+
+            if len(unique_results) == top_k:
+                break
+
+        return unique_results
 
     def is_built(self, strategy):
         name = self.collection_name(strategy)
@@ -122,7 +183,7 @@ class RecipeSearch:
         return len(chunks)
 
     def search(self, question, strategy="sections", top_k=3, recipe_id=None, *,
-               prefer_substitutions=False, dietary_tags=()):
+           prefer_substitutions=False, dietary_tags=(), rerank=False):
         if not question.strip() or top_k < 1:
             raise ValueError("Geef een vraag op en kies minstens één resultaat.")
         if not self.is_built(strategy):
@@ -135,10 +196,11 @@ class RecipeSearch:
             conditions.append(models.FieldCondition(key="dietary_tags", match=models.MatchAny(any=list(dietary_tags))))
         name = self.collection_name(strategy)
         query = next(self.model().query_embed(question)).tolist()
+        candidate_limit = max(top_k, RERANKER_CANDIDATES) if rerank else top_k
         results = self.client.query_points(
             name,
             query=query,
-            limit=top_k,
+            limit=candidate_limit,
             with_payload=True,
             query_filter=models.Filter(must=conditions) if conditions else None,
         ).points
@@ -152,8 +214,16 @@ class RecipeSearch:
                     ]),
                 ).points
                 if substitution:
-                    results = [*results[:top_k - 1], *substitution]
-        return [{**point.payload, "score": point.score} for point in results]
+                    results = [*results[:candidate_limit - 1], *substitution]
+        formatted_results = [
+            {**point.payload, "score": point.score}
+            for point in results
+        ]
+
+        if rerank:
+            formatted_results = self.rerank(question, formatted_results, top_k)
+
+        return formatted_results[:top_k]
 
 
 def main():

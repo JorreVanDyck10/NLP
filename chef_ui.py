@@ -82,7 +82,7 @@ def example_state(question):
     return state
 
 
-def execute(question, mode, api_key=None, on_update=None):
+def execute(question, mode, api_key=None, on_update=None, rerank=False):
     if mode == MODES[2]:
         return example_state(question)
     api_key = ((api_key or "").strip() or os.environ.get("GROQ_API_KEY")) if mode == "Groq" else None
@@ -91,7 +91,7 @@ def execute(question, mode, api_key=None, on_update=None):
     # De voorbeeldmodus kan ook starten zonder de agentdependencies.
     from chef_agent import run
 
-    state = asyncio.run(run(question, api_key, on_update=on_update))
+    state = asyncio.run(run(question, api_key, on_update=on_update, rerank=rerank))
     state["tool_input"] = tool_input(state)
     return state
 
@@ -223,6 +223,7 @@ def main():
     with st.sidebar:
         st.header("Demo instellen")
         mode = st.radio("Uitvoering", MODES)
+        use_bge = st.toggle("BGE-reranking gebruiken", value=False, disabled=mode == MODES[2])
         if mode == "Lokaal":
             st.info("Zoeken en rekenen op je eigen pc. Zoekvragen tonen bronfragmenten; er wordt geen antwoord door een taalmodel geschreven.")
         elif mode == "Groq":
@@ -282,7 +283,13 @@ def main():
 
             started = perf_counter()
             try:
-                state = execute(question, mode, api_key=api_key, on_update=update)
+                state = execute(
+                    question,
+                    mode,
+                    api_key=api_key,
+                    on_update=update,
+                    rerank=use_bge,
+                )
                 status_box.update(label="Aanvraag afgerond", state="complete")
             except Exception as exc:
                 state = {**partial, "error": friendly_error(exc),

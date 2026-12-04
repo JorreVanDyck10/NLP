@@ -36,6 +36,43 @@ Per uitbreiding worden de belangrijkste implementatiestappen, testresultaten en 
 
 ---
 
-## 2. Toekomstige uitbreidingen
+## 2. BGE Reranking – semantische herordening van zoekresultaten
+
+### 2.1 Implementatie
+
+- [x] Integreer het lokale model `BAAI/bge-reranker-v2-m3`.
+- [x] Laad het BGE-model pas wanneer reranking wordt ingeschakeld.
+- [x] Behoud FastEmbed en Qdrant als oorspronkelijke zoekmethode.
+- [x] Gebruik BGE om opgehaalde receptfragmenten opnieuw te rangschikken.
+- [x] Behoud de oorspronkelijke Qdrant-score en voeg een `rerank_score` toe.
+- [x] Voorkom dubbele recepten in de resultaten wanneer BGE actief is.
+- [x] Voeg een schakelaar toe aan de Streamlit-zijbalk om BGE in of uit te schakelen.
+- [x] Geef standaard één recept weer, tenzij de gebruiker expliciet om meerdere recepten vraagt.
+
+### 2.2 Uitgevoerde tests
+
+- [x] Test de zoekresultaten met aardappel als ingrediënt, zonder BGE.
+- [x] Test dezelfde zoekvraag met BGE ingeschakeld.
+- [x] Vergelijk het aantal unieke recepten en dubbele fragmenten.
+- [x] Test de zoekresultaten met tomaat als ingrediënt, zonder BGE.
+- [x] Test dezelfde zoekvraag met BGE ingeschakeld.
+- [x] Vergelijk de relevantie en rangschikking van de resultaten.
+- [ ] Voer aanvullende vergelijkende tests uit met verschillende ingrediënten en zoekformuleringen.
+- [ ] Test expliciete verzoeken om verschillende aantallen recepten.
+- [ ] Meet de uitvoeringstijd met en zonder BGE.
+
+### 2.3 Nog uit te voeren
+
+- [ ] Voeg de benodigde BGE-afhankelijkheden en compatibele versies toe aan `requirements.txt`.
+- [ ] Controleer of een nieuwe installatie het project correct kan opzetten.
+- [ ] Evalueer de zoekkwaliteit met een grotere testset.
+- [ ] Controleer of BGE ook bij complexere zoekvragen relevante recepten selecteert.
+- [ ] Documenteer de testresultaten en prestaties in het projectrapport.
+
+**Opmerking:** de eerste vergelijkende tests tonen dat BGE in de geteste voorbeelden meer unieke recepten oplevert en dubbele receptfragmenten voorkomt. Er zijn nog meer tests nodig om te bepalen of dit resultaat algemeen geldt.
+
+---
+
+## 3. Toekomstige uitbreidingen
 
 Nieuwe functies en verbeteringen kunnen hieronder worden toegevoegd. Per uitbreiding kunnen de implementatie, tests en resterende aandachtspunten worden bijgehouden.
