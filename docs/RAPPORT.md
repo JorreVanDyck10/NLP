@@ -1,77 +1,163 @@
-# Flavor Chef — projectrapport
+# Flavor Chef
 
-## Wat we hebben gemaakt
+*Projectrapport · NLP & Agentic AI*
 
-Flavor Chef is een kookassistent die recepten opzoekt en hoeveelheden aanpast aan het aantal porties en g en kg omrekent. Bij een receptvraag zoekt de agent eerst informatie in onze dataset. Het taalmodel maakt daarna een antwoord op basis van die fragmenten. Berekeningen gebeuren in een aparte Python-tool.
+**Metingen:** 27 november 2026 · **Redactie:** 4 december 2026
 
-We hebben het werk verdeeld over recepten en zoeken, de agent en rekentool, evaluatie en de interface. Mijn deel is **persoon 4: de lokale interface en demo**. Daarin breng ik de andere onderdelen samen en laat ik zien hoe een antwoord tot stand komt.
+**Onderwerp:** recepten zoeken, hoeveelheden berekenen en antwoorden controleren
 
-De eerste demo van 19 november gebruikte Ollama en vijf voorbeeldrecepten. Die vond bij de controle de juiste bereidingstijd voor chili en meldde dat informatie over chocoladetaart ontbrak. Die demo staat apart van de agent met 36 recepten die hieronder wordt besproken. De resultaten hieronder zijn vastgelegd op 27 november 2026.
+[Doel](#doel-en-aanpak) · [Recepten](#receptendataset-en-chunking) · [Agent](#agent-en-rekentool) · [Interface](#lokale-interface-en-demo) · [Resultaten](#afwerking-na-de-mvp-review) · [Foutanalyse](#wat-er-fout-ging) · [AI-verantwoording](#genai-disclosure)
+
+---
+
+## Doel en aanpak
+
+Flavor Chef zoekt receptinformatie op, past hoeveelheden aan het aantal porties aan en rekent gram en kilogram om. De toepassing combineert een receptendataset, een taalmodel en een aparte rekentool. Het rapport beschrijft de gemaakte keuzes, de testresultaten en de fouten die tijdens de ontwikkeling zijn gevonden.
+
+Het groepswerk is verdeeld over vier onderdelen: recepten en zoeken, agent en MCP, evaluatie en de lokale interface. **Werkpakket 4 omvat de interface en demo.** De technische uitvoering is afgerond met ondersteuning van Codex. De persoonlijke code-review en demo-oefening staan nog open.
 
 ## Receptendataset en chunking
 
-De agent gebruikt drie recepten van Health Canada en 33 Nederlandse bewerkingen uit het Open Recipe Corpus. Elk recept bevat ingrediënten, porties, bereidingsstappen, kooktijd, dieettags en een bronlink. De herkomst en licentie staan in de [datasetbeschrijving](../data/README.md#herkomst-van-de-agentrecepten). De recepten zijn niet door ons bereid om de kooktijden te controleren.
+De dataset bevat **36 recepten**: drie van Health Canada en 33 Nederlandse bewerkingen uit het Open Recipe Corpus. Per recept zijn ingrediënten, porties, bereiding, kooktijd, dieetlabels en herkomst opgenomen. De [datasetbeschrijving](../data/README.md#herkomst-van-de-agentrecepten) bevat de bronnen en licentie. De kooktijden zijn overgenomen uit de bronnen en niet in de keuken getest.
 
-We vergelijken twee manieren om recepten in kleinere tekststukken, of chunks, te verdelen:
+Voor het zoeken zijn twee manieren van tekst opdelen vergeleken:
 
-- Splitsen op maximaal 96 tokens, met 16 tokens overlap.
-- Eerst splitsen per receptonderdeel, zoals ingrediënten en bereiding, en daarbinnen dezelfde tokenlimiet gebruiken.
+| Methode | Indeling | Fragmenten |
+| --- | --- | ---: |
+| Tokenchunks | Maximaal 96 tokens, met 16 tokens overlap | 106 |
+| Receptsecties | Eerst overzicht, ingrediënten, bereiding en vervangingen scheiden; daarna dezelfde tokenlimiet | 133 |
 
-Beide methodes gebruiken hetzelfde meertalige MiniLM-embeddingmodel. Dat zet tekst om in getallen waarmee we de vraag en receptfragmenten kunnen vergelijken. Qdrant bewaart de fragmenten en hun vectoren lokaal. De agent krijgt standaard de drie best passende fragmenten.
+Beide gebruiken hetzelfde meertalige MiniLM-embeddingmodel en een lokale Qdrant-index. Het embeddingmodel zet vragen en tekst om in vectoren, zodat de zoeker passende fragmenten kan vinden. De agent ontvangt maximaal drie fragmenten.
 
-Bij de eerste vergelijking op 36 recepten zijn 18 zoekvragen gebruikt, zonder receptfilter of taalmodel. Een vraag telt als gevonden als de fragmenten samen alle afgesproken informatie uit het juiste recept bevatten.
-
-| Meting | Tokenchunks | Receptsecties |
-| --- | ---: | ---: |
-| Aantal fragmenten | 106 | 133 |
-| Volledig bewijs op plek 1 | 6/18 | 11/18 |
-| Volledig bewijs in de top 3 | 13/18 | 14/18 |
-
-Receptsecties zetten het volledige bewijs vaker bovenaan. Bij de watervraag stond bijvoorbeeld de ingrediëntenregel met **420 ml** meteen bovenaan. Bij tokenchunks stond eerst een bereidingsstap met **375 ml** en pas daarna het totaal.
-
-Met vijf fragmenten in plaats van drie vonden receptsecties bewijs voor één extra vraag. Met het receptfilter van de agent bleef de score gelijk op 17/18, terwijl de hoeveelheid meegestuurde tekst toenam. Daarom bleef drie de standaard. Het fragment met de bloemkoolvervanging werd nog gemist.
-
-Deze vergelijking is uitgevoerd met `python -m scripts.compare_chunking --output reports/chunking-local.json`. Ze meet de zoekfunctie. De agenttest verderop gebruikt een andere vraagset en ook receptnaamherkenning.
+**Receptsecties zijn de standaard.** Bij de uiteindelijke zoektest stond het volledige bewijs in de top drie voor 19 van de 23 vragen, tegenover 17 met tokenchunks. De eerste proef met 18 vragen gaf dezelfde richting: 14/18 tegenover 13/18. Vijf fragmenten meesturen leverde in die eerste proef met receptfilter geen extra gevonden antwoorden op. Daarom bleef drie de standaard.
 
 ## Agent en rekentool
 
-De agent gebruikt LangGraph om te kiezen tussen zoeken, een losse hoeveelheid schalen, een recept zoeken en schalen, g en kg omrekenen, of gewoon antwoorden. In de Groq-modus stelt `openai/gpt-oss-20b` een route voor. De agent controleert die aan de hand van expliciete vraaggegevens. Het model formuleert de meeste zoekantwoorden. De lokale modus werkt zonder taalmodel.
+LangGraph bewaart de vraag, route, bronnen en toolresultaten tijdens de verwerking. In Groq-modus stelt `openai/gpt-oss-20b` een route voor. De code controleert dat voorstel aan de hand van herkenbare recepten en expliciete rekenvragen. Daarna volgt zoeken, schalen, omrekenen of een gewoon antwoord.
 
-Voor schalen roept de agent via MCP de Python-tool `scale_ingredients` aan. MCP is hier de verbinding tussen de agent en de rekentool. De tool rekent met de verhouding tussen de oude en nieuwe porties. Voor water in de curry is dat **420 × 7 / 4 = 735 ml**. Dezelfde MCP-server biedt `convert_units` voor g en kg. Beide tools rekenen met `Decimal`.
+De MCP-server biedt twee Python-tools: `scale_ingredients` en `convert_units`. MCP verbindt de agent met deze tools. De berekeningen gebruiken `Decimal`, zodat hoeveelheden volgens vaste rekenregels worden verwerkt.
 
-## Mijn bijdrage: lokale interface en demo
+Bij een zoekvraag formuleert Groq doorgaans het antwoord op basis van de gevonden tekst. Voor een expliciete vraag naar de totale hoeveelheid van één ingrediënt gebruikt de agent de bevestigde ingrediëntenregel rechtstreeks. Zo wordt een deelhoeveelheid uit de bereiding niet opnieuw opgeteld.
 
-Ik heb met hulp van Codex de interface gebouwd in [chef_ui.py](../chef_ui.py). Ik gebruik Streamlit omdat ik daarmee vanuit Python het gesprek, de bronnen en de metingen kan tonen. De interface gebruikt dezelfde agent als de terminalversie en sluit aan op het werk van persoon 1 en 2.
+## Lokale interface en demo
 
-Naast de vraag en het antwoord toon ik de gekozen route, de opgehaalde receptfragmenten en de invoer en uitvoer van de MCP-tool. Bij schalen staan de oude en nieuwe hoeveelheden naast elkaar. De tussenstappen verschijnen zodra ze klaar zijn. Daardoor kan ik bij een verkeerd antwoord nagaan of de fout bij het zoeken, rekenen of formuleren zit.
+De interface staat in [chef_ui.py](../chef_ui.py) en gebruikt Streamlit. Daarmee kunnen de bestaande Python-agent en zijn tussenresultaten in één lokaal scherm worden getoond.
 
-Er zijn drie modi: lokaal, Groq en een gesimuleerd voorbeeld. Bij dat voorbeeld staat duidelijk dat de cijfers geen echte metingen zijn. Als tokengegevens ontbreken, toon ik **Niet gemeten**. Bij een fout blijven de afgeronde stappen zichtbaar en kan de vraag opnieuw worden geprobeerd.
+Het scherm bevat het gesprek, de gekozen route, bronfragmenten, de exacte MCP-invoer en -uitvoer, tokengebruik en responstijden. Bij schalen staan de oude en nieuwe hoeveelheden naast elkaar. Afgeronde stappen verschijnen tijdens de aanvraag en blijven bij een fout beschikbaar. Een mislukte vraag kan opnieuw worden geprobeerd.
 
-### Zoekvraag en schaalvraag
+Er zijn drie modi: lokaal, Groq en een gesimuleerd voorbeeld. Ontbrekende tokengegevens krijgen het label **Niet gemeten**. Voorbeeldcijfers zijn als simulatie gemarkeerd. De geschiedenis blijft zichtbaar, maar elke vraag wordt zelfstandig verwerkt. Antwoordtekst verschijnt na de antwoordstap en niet token voor token.
 
-Voor de live controle zijn deze twee vragen via de interface uitgevoerd met Groq en de 36 recepten:
+### Voorbeelden uit de live controle
 
-| Invoer | Tussenstappen | Uitvoer |
+| Vraag | Verwerking | Resultaat |
 | --- | --- | --- |
-| Voor hoeveel porties is de kikkererwtencurry bedoeld? | Zoekroute, drie curryfragmenten en een modelantwoord | 4 porties |
-| Schaal de curry van 4 naar 7 porties. | Recept opzoeken en de ingrediënten met 4 en 7 porties naar MCP sturen | Onder andere water van 420 naar 735 ml en bloemkool van 500 naar 875 ml |
+| Voor hoeveel porties is de kikkererwtencurry bedoeld? | Receptfragmenten ophalen en antwoord formuleren | 4 porties |
+| Schaal de curry van 4 naar 7 porties. | Recept ophalen en ingrediënten naar MCP sturen | Water: **420 × 7 / 4 = 735 ml** |
+| Hoeveel kilogram is 250 gram? | Eenheden herkennen en `convert_units` aanroepen | **0,25 kg** |
+| Welke recepten bevatten geen zuivel? | Zoeken met een filter op veganistische labels | Drie verschillende receptsuggesties |
 
-| Live meting | Zoekvraag | Schaalvraag |
+Het zuivelfilter is een beperkte selectie op basis van de opgenomen labels. Het geeft geen volledig overzicht van alle mogelijke zuivelvrije recepten.
+
+Een eerdere live UI-controle na de MVP-wijzigingen legde deze modelgegevens vast:
+
+| Meting | Zoekvraag | Schaalvraag | Omrekening |
+| --- | ---: | ---: | ---: |
+| Inputtokens | 606 | 224 | 219 |
+| Outputtokens | 108 | 38 | 29 |
+| TTFT van het antwoord | 401 ms | Niet van toepassing | Niet van toepassing |
+
+TTFT is de tijd tot de eerste antwoordtoken, gerekend vanaf de modelaanroep die het antwoord maakt. Schalen en omrekenen gebruiken het model alleen voor de route; de tool levert de uitkomst. Tokenaantallen zijn opgeteld over de modelaanroepen. Meer context kost extra inputtokens, maar minder tokens garanderen geen kortere totale verwerkingstijd: ook zoeken, toolaanroepen en API-wachttijd spelen mee.
+
+## Afwerking na de MVP-review
+
+### Meetopzet
+
+De vaste evaluatieset bevat 20 vragen: twaalf beantwoordbare bronvragen, één vraag naar ontbrekende informatie, vijf schaalvragen, één omrekening en één begroeting. Beide chunkmethodes gebruiken dezelfde recepten, vragen, embeddings en maximaal drie bronfragmenten. De [referenties](../data/evaluation.json) maken de antwoorden en berekeningen controleerbaar.
+
+De lokale test controleert routes, bronnen en tools zonder taalmodel. De live test gebruikt Groq voor de agent. De gegenereerde antwoorden zijn met Codex naast de referenties gelegd. De aparte zoektest met 23 vragen doorzoekt alle recepten zonder receptfilter; die score meet een andere stap dan de agenttest.
+
+### Resultaten van de agent
+
+| Meting | Tokenchunks | Receptsecties |
 | --- | ---: | ---: |
-| Inputtokens | 524 | 183 |
-| Outputtokens | 68 | 32 |
-| Verwerkingstijd | 3003 ms | 4493 ms |
-| Tijd tot de eerste antwoordtoken (TTFT) | 348 ms | Niet van toepassing |
+| Juiste route, lokaal en live | 20/20 | 20/20 |
+| Juiste gecontroleerde MCP-uitkomst, lokaal en live | 6/6 | 6/6 |
+| Volledig bronbewijs in de top drie | 11/12 | 12/12 |
+| Bronantwoorden met de juiste kernfeiten bij inhoudelijke controle | 11/12 | 12/12 |
+| Zoektest zonder receptfilter | 17/23 | 19/23 |
 
-De tokenaantallen zijn opgeteld over de modelaanroepen. Bij de zoekvraag zijn er twee: de routekeuze en het antwoord. Bij de schaalvraag kiest het model alleen de route; de rekentool levert het resultaat. Daarom is daar geen TTFT voor een modelantwoord. De verwerkingstijd omvat de hele aanvraag en de schermupdates. Dit zijn twee afzonderlijke metingen; een volgende run kan andere tijden geven. De uitvoer staat lokaal in `reports/ui-live.json`.
+Bij tokenchunks ontbreekt het ricottafragment in de top drie. De agent meldt daar dat de hoeveelheid niet uit de gevonden informatie volgt. Bij de yoghurtcakevraag vinden beide methodes het juiste recept en melden ze terecht dat de bakvormmaat ontbreekt.
 
-Meer bronfragmenten meesturen kost meer inputtokens en kan de verwerking vertragen, maar kan ook ontbrekende informatie opleveren. Minder tokens betekent niet automatisch een sneller antwoord: de schaalvraag gebruikte minder modeltokens, maar duurde in deze proef langer. De rest van de keten en verschillen tussen API-aanroepen kunnen daarbij meespelen. Met deze twee vragen hebben we geen algemeen snelheidsverschil aangetoond.
+### Volledige Ragas-beoordeling met Ollama
 
-### Controles en beperkingen
+Omdat de Groq-beoordelaars hun tokenlimiet bereikten, zijn de bewaarde Groq-antwoorden en bronfragmenten lokaal beoordeeld met Ragas 0.4.4 en `qwen3.5:4b-q4_K_M` via Ollama. Beide methodes kregen dezelfde twaalf bronvragen, referenties en beoordelaar. **Alle twaalf vragen zijn per metriek beoordeeld.**
 
-Voor mijn onderdeel slaagden twaalf schermtests, vijf tests met gesimuleerde Groq-responsen en vier lokale integratietests met samen 51 scenario's. Daarin zijn alle 36 recepten via de echte MCP-tool herschaald. De gesimuleerde tests controleerden onder andere een ongeldige sleutel, gebruikslimieten, een onbereikbare dienst en ontbrekende tokengegevens. De twee live vragen en de weergave in Chrome zijn apart gecontroleerd, met hulp van Codex.
+| Metriek | Wat wordt beoordeeld? | Tokenchunks | Receptsecties |
+| --- | --- | ---: | ---: |
+| Context Precision | Relevantie en volgorde van de fragmenten | 0,7222 | 0,8055 |
+| Context Recall | Dekking van de benodigde informatie | 0,9167 | 1,0000 |
+| Faithfulness | Ondersteuning van het antwoord door de fragmenten | 0,8542 | 0,8750 |
 
-De interface bewaart het gesprek op het scherm, maar verwerkt elke vraag zelfstandig. Vorige berichten worden dus niet als gesprekscontext gebruikt. Het antwoord verschijnt wanneer de antwoordstap klaar is; losse teksttokens verschijnen niet tijdens het genereren.
+Receptsecties scoren in deze run hoger op alle drie de metrieken. Deze uitkomst geldt voor de twaalf bronvragen en deze beoordelaar. Scores uit eerdere runs met andere beoordelaars kunnen niet rechtstreeks als verbetering of achteruitgang worden gelezen.
+
+### Technische controles
+
+De laatste afwerking doorstond twaalf schermtests, zeven tests met gesimuleerde Groq-responsen en zeven lokale integratietests. Daarbij zijn ook alle 36 recepten via de echte MCP-server herschaald. Vier live schermcontroles bevestigden de voorbeelden hierboven. Gesimuleerde storingen controleerden onder meer ongeldige sleutels, gebruikslimieten en ontbrekende meetgegevens.
+
+De uitkomsten staan lokaal in `reports/mvp-afwerking-*.json`, met de volledige Ragas-beoordeling in `reports/mvp-afwerking-ragas-ollama.json`. De [meetprocedure](VOORTGANG.md#live-benchmark-met-groq-en-ragas) beschrijft hoe de controles worden herhaald.
+
+## Wat er fout ging
+
+De foutanalyse begon steeds bij de opgehaalde bronnen. Daarmee kon een zoekfout worden onderscheiden van een fout in de route of het antwoord.
+
+| Geval | Vastgestelde oorzaak | Aanpassing en resultaat |
+| --- | --- | --- |
+| Ricotta en oventemperatuur | Het model koos schalen of chat in plaats van zoeken | Routecontrole toegevoegd; receptsecties leveren 475 g ricotta en 120 °C |
+| Vervanging voor bloemkool | Het juiste fragment viel buiten de top drie | Bij een expliciete vervangingsvraag krijgt het vervangingsfragment een plaats in de selectie |
+| Totale hoeveelheid water | Het model telde 420 ml en de deelhoeveelheid van 375 ml op tot 795 ml | De agent gebruikt nu de opgehaalde ingrediëntenregel: 420 ml |
+| Recepten zonder zuivel | Vrij zoeken gaf recepten met zuivel terug | Filter op bestaande veganistische labels toegevoegd |
+| “250 gram naar kilogram” | Uitgeschreven eenheden werden niet als omrekening herkend | Eenheden worden vóór de MCP-aanroep omgezet naar `g` en `kg` |
+
+De waterfout laat een beperking van de automatische beoordeling zien. De juiste bron was opgehaald, maar het antwoord was fout. Ragas gaf het antwoord van 795 ml in de eerdere nulmeting toch Faithfulness 1,0. Vergelijking met de ingrediëntenlijst bracht de dubbeltelling aan het licht. De interface bevat daarom een **Broncontrole**; het oude antwoord blijft als foutvoorbeeld vastgelegd.
+
+## Conclusie
+
+De lokale toepassing verbindt recepten zoeken, Groq en MCP in één interface. Receptsecties geven op de gebruikte testvragen de beste resultaten en blijven de standaard. De gecontroleerde berekeningen zijn correct. De resterende zoekmisser met tokenchunks en de waterfout tonen waarom broncontrole nodig blijft naast een modelscore.
+
+De technische oplevering is afgerond. De teamleden moeten hun eigen code nog nalopen en de demo en mondelinge uitleg zelfstandig oefenen.
+
+## Gebruikt en waarom
+
+De [projectkeuzes](PROJECTKEUZES.md) bevatten de verdere onderbouwing en lesverwijzingen. De opdrachtbron is *NLP & LLM Challenge: Agentic Culinary Assistant / Flavor Chef*, pagina's 1–3. Alleen PowerPoint 1 is gebruikt. De eerste Ollama-demo met vijf voorbeeldrecepten is een apart onderdeel en telt niet mee in bovenstaande agentmetingen.
+
+## GenAI Disclosure
+
+Codex is gebruikt voor code, data, tests, foutanalyse en schrijfondersteuning. Voor werkpakket 4 ging het om de Streamlit-interface, het tonen van agentgegevens, de testcode en de demo. Binnen het groepswerk hielp Codex ook met de zoekfunctie, agent, evaluatie en latere correcties.
+
+Bij de tekst hielp Codex met het ordenen en herschrijven van dit rapport, de handleiding en de oefenvragen. Meetwaarden zijn overgenomen uit uitgevoerde controles. De voorbeeldmodus bevat duidelijk gemarkeerde simulaties.
+
+De scope bleef beperkt tot de MVP en PowerPoint 1. Berekeningen gebeuren in code. De testset behoudt 20 vragen; modelbeoordelingen vermelden hun beoordelaar en dekking. Het waterantwoord is met de receptbron gecontroleerd, ondanks de hoge automatische score. De teamleden blijven verantwoordelijk voor code, cijfers en uitleg. De persoonlijke eindcontrole en demo-oefening zijn nog niet als afgerond vastgelegd.
+
+<details>
+<summary>Gebruikte prompts en aanleiding</summary>
+
+**Representatieve prompts uit het project.**
+
+1. “alles moet volgens de powerpoints zijn. Het is belangrijk simpele dingen te gebruiken want ik moet ze kunnen uitleggen.” Dit fragment stuurde het ontwerp naar de vrijgegeven lesstof en korte, verdedigbare stappen.
+2. “Belangrijk, maak een markdown document met wat er gebeurd is en wat in totaal volgens de opdracht nog moet gebeuren. We gaan voor die 85 procent mvp zoda we alles goed kunnen uitleggen. Ook is het belangrijk een overzichtelijk rapport te maken. Dat moet duidelijk zijn en niet te ingewikkeld. Ook niet met heel veel tekst gwn duidelijk” Dit stuurde de scope en vorm van het rapport.
+3. “voor de mvp, bekijk ons project nu. Is dat goed? hoeveel gaan we halen dan? Bekijk het grondig” Dit leidde tot een audit van de actuele versie en gerichte vragen buiten de vaste testset.
+4. “doe alles nu” Dit verwees naar drie voorgestelde vervolgstappen uit die audit, namelijk Ragas afwerken, de gevonden regressies aanpakken en de verdediging voorbereiden.
+
+</details>
+
+---
+
+## Bijlage — eerdere metingen
+
+De onderstaande metingen horen bij eerdere versies. De actuele resultaten staan hierboven.
+
+<details>
+<summary>Nulmetingen op drie en 36 recepten</summary>
 
 ## Evaluatie met 36 recepten
 
@@ -116,7 +202,7 @@ Bij een fout is eerst gecontroleerd of de juiste receptinformatie was opgehaald.
 - **Gemist fragment:** de vervanging voor bloemkool stond wel in de index, maar buiten de top 3. De agent kreeg die informatie dus niet mee.
 - **Verkeerd antwoord met de juiste bron:** bij de watervraag waren de juiste 420 ml opgehaald. Het model telde daar de 375 ml uit een bereidingsstap opnieuw bij en antwoordde 795 ml. Die 375 ml maken al deel uit van het totaal. Ragas gaf dit antwoord bij beide methodes toch Faithfulness 1,0.
 
-Ik heb de watervraag daarom als **Broncontrole** in mijn interface opgenomen. Tijdens deze proef bleef het modelantwoord zichtbaar naast de referentie van 420 ml. Voor mijn verdediging gebruik ik de vastgelegde 795 ml om uit te leggen hoe bronnen bekijken en het antwoord narekenen helpen. De gewone zoekdemo gebruikt de portievraag.
+De watervraag is als **Broncontrole** in de interface opgenomen. De vastgelegde 795 ml dient als foutvoorbeeld; de juiste referentie is 420 ml. De gewone zoekdemo gebruikt de portievraag.
 
 Op deze testset geven receptsecties vaker het bewijs op de eerste plek. In de live top 3 is er geen verschil. De rekentool geeft alle zes gecontroleerde uitkomsten juist terug.
 
@@ -135,6 +221,11 @@ De live proef gebruikte GPT-OSS 20B voor de agent en GPT-OSS 120B voor Ragas. Be
 | Faithfulness | 0,8889 | 1,0000 |
 
 De uitvoer stond in `reports/ragas.json`, met tokengegevens en tijden voor 58 agentaanroepen en TTFT voor 22 antwoordaanroepen. Deze eerdere proef heeft een andere dataset, vraagset en beoordelaar dan de meting met 36 recepten. De cijfers zijn daarom geen rechtstreekse voor-en-na-vergelijking.
+
+</details>
+
+<details>
+<summary>Eerste MVP-nameting en gedeeltelijke Groq-beoordeling</summary>
 
 ## MVP-oplevering
 
@@ -172,43 +263,4 @@ De live agentrun leverde voor beide strategieën alle antwoorden en tussenresult
 
 **Regressie.** Twaalf schermtests, zeven Groq-protocoltests en zes integratietests met de echte lokale zoekfunctie en MCP-server slaagden. De gecombineerde lokale vraag “Zoek de curry en schaal die naar 7 porties” toont de route, drie fragmenten en `scale_ingredients` met **735 ml**.
 
-## Gebruikt en waarom
-
-De gebruikte technieken, redenen en lesbronnen staan in [PROJECTKEUZES.md](PROJECTKEUZES.md). Voor mijn onderdeel is alleen PowerPoint 1 gebruikt. De opdrachtbron is *NLP & LLM Challenge: Agentic Culinary Assistant / Flavor Chef*, pagina's 1–3.
-
-## Afwerking na de MVP-review
-
-**Nieuwe foutgevallen.** De vrije vraag naar recepten zonder zuivel haalde aanvankelijk drie recepten op met het label `bevat zuivel`. Bij “Hoeveel kilogram is 250 gram?” koos de lokale agent de zoekroute. De index gebruikt nu bij expliciete dieetvragen een Qdrant-filter op de bestaande dieettags. Bij een vraag zonder zuivel gebruiken we de veganistische labels als beperkte selectie. De agent herleidt uitgeschreven massa-eenheden tot `g` en `kg` voordat hij de MCP-tool aanroept. Een vraag over één herkend recept gebruikt de gewone bronzoekroute.
-
-**Zoekvergelijking.** De 36 recepten en de vaste 20 agentvragen zijn behouden. De zoekvergelijking zonder receptfilter kreeg vier vragen over andere recepten. Receptsecties vonden volledig bewijs in de top drie bij 19/23 vragen. Bij tokenchunks was dat 17/23. Op de vier nieuwe vragen was het 4/4 met secties en 3/4 met tokens. Voor de melk in de wentelteefjes leverden tokenchunks binnen de opgehaalde tien fragmenten geen volledig bewijs. Het resultaat zegt iets over deze vraagset en over de keuze van chunking bij gelijkblijvende embeddings.
-
-**Lokale en live controle.** Beide methodes haalden lokaal en live 20/20 verwachte routes en 6/6 verwachte MCP-uitkomsten. Volledig bewijs in de top drie bleef 11/12 met tokens en 12/12 met secties. De verse Groq-antwoorden zijn met Codex naast de referenties gelegd. Bij secties kwamen de gevraagde kernfeiten bij alle twaalf vragen overeen. Bij tokenchunks bleef de ricottahoeveelheid buiten de top drie en het model meldde dat de gevonden informatie ontoereikend was. Op de watervraag gebruikten beide methodes de bronregel met 420 ml. Alle twaalf schermtests, zeven gesimuleerde Groq-protocoltests en zeven lokale integratietests slaagden. De vier echte Groq-schermcontroles gaven 4 porties, 735 ml water, 0,25 kg en drie verschillende veganistische receptsuggesties. De ruwe uitkomsten staan lokaal in `reports/mvp-afwerking-*.json`.
-
-### Volledige Ragas-beoordeling met Ollama
-
-We legden de 20 live agentantwoorden per methode vast met `openai/gpt-oss-20b` op Groq. De beoordelaars op Groq bereikten hun tokenlimiet. Daarom beoordeelden we de bewaarde antwoorden en bronfragmenten lokaal met Ragas 0.4.4 en `qwen3.5:4b-q4_K_M` via Ollama. Voor beide chunkmethodes gebruikten we dezelfde twaalf bronvragen, dezelfde referenties en dezelfde beoordelaar. De [meetprocedure](VOORTGANG.md#live-benchmark-met-groq-en-ragas) hervatte de laatste vraag en bewaarde alle eerdere scores.
-
-| Ragas-metriek | Tokenchunks | Receptsecties |
-| --- | ---: | ---: |
-| Context Precision | 0,7222 (12/12) | 0,8055 (12/12) |
-| Context Recall | 0,9167 (12/12) | 1,0000 (12/12) |
-| Faithfulness | 0,8542 (12/12) | 0,8750 (12/12) |
-
-Receptsecties scoren in deze run hoger op alle drie de metrieken. De verschillen horen bij deze twaalf bronvragen en deze lokale beoordelaar. De eerdere Groq-run gebruikte een ander beoordelaarsmodel en had gedeeltelijke dekking. De bron- en antwoordcontrole blijft belangrijk naast de modelscore. Bij de marmitakovraag komt **75 ml olijfolie** bijvoorbeeld rechtstreeks uit de ingrediëntenlijst. Het volledige lokale meetbestand is `reports/mvp-afwerking-ragas-ollama.json`.
-
-## GenAI Disclosure
-
-De opleiding vraagt in *GenAI Policy*, pp. 1–2, om het functionele gebruik en de schrijfondersteuning afzonderlijk te vermelden, echte prompts op te nemen en de controles en eigen keuzes toe te lichten. Deze verantwoording gaat over Flavor Chef. De teamleden dragen samen de verantwoordelijkheid voor de ingediende code, cijfers en uitleg.
-
-**Code en data.** Ik heb Codex gebruikt bij de implementatie van de Streamlit-interface, de weergave van agentstate en de tests en demo voor werkpakket 4. Binnen het groepswerk heeft Codex ook voorstellen en code geleverd voor de eerste RAG-demo, dataverwerking, delen van de agent, evaluatiehulpen en foutanalyse. Bij deze afwerking hielp Codex met het dieetfilter, de eenheidsherkenning, het hervatten van Ragas en de nieuwe regressiegevallen. De concrete keuzes en bijdragen zijn per werkpakket beschreven in [de projectoverdracht](PROJECTKEUZES.md). Ieder teamlid licht bij de eindcontrole ook zijn eigen rechtstreeks geschreven en nagekeken onderdelen toe.
-
-**Tekst.** Ik heb Codex gebruikt om de voortgangstekst en testresultaten te structureren, het projectrapport en de handleiding te herschrijven en de [oefenvragen](VERDEDIGING.md) op te stellen. De cijfers in de technische secties zijn uit uitgevoerde tests en bewaarde meetbestanden overgenomen. De voorbeeldmodus is als simulatie gemarkeerd.
-
-**Representatieve prompts uit het project.**
-
-1. “alles moet volgens de powerpoints zijn. Het is belangrijk simpele dingen te gebruiken want ik moet ze kunnen uitleggen.” Dit fragment stuurde het ontwerp naar de vrijgegeven lesstof en korte, verdedigbare stappen.
-2. “Belangrijk, maak een markdown document met wat er gebeurd is en wat in totaal volgens de opdracht nog moet gebeuren. We gaan voor die 85 procent mvp zoda we alles goed kunnen uitleggen. Ook is het belangrijk een overzichtelijk rapport te maken. Dat moet duidelijk zijn en niet te ingewikkeld. Ook niet met heel veel tekst gwn duidelijk” Dit stuurde de scope en vorm van het rapport.
-3. “voor de mvp, bekijk ons project nu. Is dat goed? hoeveel gaan we halen dan? Bekijk het grondig” Dit leidde tot een audit van de actuele versie en gerichte vragen buiten de vaste testset.
-4. “doe alles nu” Dit verwees naar drie voorgestelde vervolgstappen uit die audit, namelijk Ragas afwerken, de gevonden regressies aanpakken en de verdediging voorbereiden.
-
-**Kritische controle en scope.** We behouden de scope van de MVP en gebruiken PowerPoint 1 als lesbasis. De bestaande agent blijft deterministisch rekenen via MCP. De eerdere Ragas-beoordeling gaf het antwoord van 795 ml een hoge Faithfulness-score. De vergelijking met 420 ml in de ingrediëntenlijst maakte de fout zichtbaar. We controleerden ook dat de vaste testset 20 vragen behoudt en dat resultaten met verschillende beoordelaars hun dekking en herkomst tonen. Ik doe voor de verdediging de persoonlijke code-review en oefen de demo nog zelf. Tijdens die controle houdt ieder teamlid bij welke wijzigingen het zelfstandig kan uitleggen en verifiëren.
+</details>
