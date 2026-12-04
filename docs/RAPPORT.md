@@ -164,7 +164,7 @@ De live nulmeting uit PR #7 haalde voor beide methodes 18/20 routes en 9/12 met 
 | Context Recall | 0,9000 (10/12) | Geen score (0/12) |
 | Faithfulness | 1,0000 (10/12) | Geen score (0/12) |
 
-De live agentrun leverde voor beide strategieën alle antwoorden en tussenresultaten op. De Qwen-beoordelaar bereikte zijn dagelijkse Groq-tokenlimiet na de eerste tien tokenvragen. Een poging met alleen ontbrekende beoordelingen werd ook na de door Groq opgegeven wachttijd begrensd. De bestaande scores en foutlog zijn bewaard. De actuele Ragas-dekking laat nog geen vergelijking tussen beide methodes toe. Voltooi de nameting zodra dezelfde Qwen-beoordelaar voldoende quotum heeft. De nulmeting op 36 recepten uit PR #7 blijft beschikbaar.
+De live agentrun leverde voor beide strategieën alle antwoorden en tussenresultaten op. De Qwen-beoordelaar bereikte zijn dagelijkse Groq-tokenlimiet na de eerste tien tokenvragen. Een poging met alleen ontbrekende beoordelingen werd ook na de door Groq opgegeven wachttijd begrensd. De gedeeltelijke resultaten en foutlog zijn bewaard. Voor een vergelijking met volledige dekking gebruiken we de [lokale Ragas-beoordeling na de MVP-review](#volledige-ragas-beoordeling-met-ollama).
 
 **Reproduceerbaarheid.** De [meetcommando’s](VOORTGANG.md#live-benchmark-met-groq-en-ragas) bouwen beide Qdrant-indexen en gebruiken top 3. De beoordelaar voor vergelijking met PR #7 is `qwen/qwen3.8-27b`, met `openai/gpt-oss-20b` voor de agent. Een tussentijdse poging met de oude GPT-OSS 120B-beoordelaar liep tegen de gebruikslimiet aan. De JSON-rapporten zijn lokaal. Ze bevatten corpus- en testsethashes, bronfragmenten, gekozen route, tool- en antwoorduitvoer en de beschikbare metingen.
 
@@ -172,18 +172,41 @@ De live agentrun leverde voor beide strategieën alle antwoorden en tussenresult
 
 **Regressie.** Twaalf schermtests, zeven Groq-protocoltests en zes integratietests met de echte lokale zoekfunctie en MCP-server slaagden. De gecombineerde lokale vraag “Zoek de curry en schaal die naar 7 porties” toont de route, drie fragmenten en `scale_ingredients` met **735 ml**.
 
+## Eerste implementatie van Safety Rails
+
+Na de MVP-afwerking hebben we een eerste veiligheidslaag toegevoegd aan Flavor Chef. Het doel is om bepaalde onveilige of niet-relevante vragen tegen te houden en gevoelige informatie niet zomaar in antwoorden te tonen.
+
+De controles staan in een aparte module, [safety_rails.py](../safety_rails.py), en zijn gekoppeld aan de uitvoeringsketen in [chef_agent.py](../chef_agent.py).
+
+De implementatie bestaat uit drie onderdelen:
+
+- **Invoercontrole:** controleert lege en te lange vragen, herkent een beperkte reeks patronen voor promptinjecties en blokkeert bepaalde vragen buiten het kookdomein.
+- **Uitvoercontrole:** controleert op lege of te lange antwoorden en op enkele patronen die op API-sleutels of privésleutels kunnen wijzen.
+- **Allergeencontrole:** vergelijkt herkende allergieën in de vraag met ingrediënten die in het gegenereerde antwoord voorkomen. Bij een mogelijke overeenkomst wordt het antwoord vervangen door een waarschuwing.
+
+### Testresultaten en beperkingen
+
+De eerste controles via de interface toonden dat de allergieherkenning niet alle formuleringen opving. Daarom is de patroonherkenning in `safety_rails.py` uitgebreid met verschillende natuurlijke formuleringen voor acht allergenengroepen. Bij aanvullende rechtstreekse tests werden vier natuurlijke allergieformuleringen correct geblokkeerd en werden vier gewone of veilige antwoorden correct doorgelaten. Ook vijf aanvullende tests voor noten, pinda, gluten, ei en soja werden correct geblokkeerd. Deze tests controleren de Python-functie rechtstreeks en bewijzen niet dat de volledige agent in alle situaties allergenen veilig detecteert. De inhoudelijke juistheid van alle opgehaalde recepten is evenmin volledig geëvalueerd.
+
+De patroonherkenning voor promptinjecties is eveneens beperkt. Ze zoekt naar vooraf vastgelegde tekstpatronen en is geen volledige bescherming tegen nieuwe of anders geformuleerde aanvallen. De uitvoercontrole controleert ook niet alle mogelijke vormen van gevoelige informatie.
+
+Er is nog geen volledige controle op voedselveiligheid, kruisbesmetting of veilige bewaartijden. Een waarschuwing of ontbrekende blokkering mag daarom niet worden beschouwd als bewijs dat een recept veilig is voor iemand met een allergie.
+
+NeMo Guardrails 0.25.0 is toegevoegd aan de Python-afhankelijkheden en geïnstalleerd. De bibliotheek is op dit moment nog niet actief geïntegreerd in de agent. De huidige controles zijn eigen Python-functies.
+
+Deze implementatie is een eerste prototype. De resultaten tonen dat verdere ontwikkeling en uitgebreidere tests nodig zijn voordat we de veiligheidslaag als betrouwbaar kunnen beschouwen. De resultaten van deze tests maken geen deel uit van de eerdere RAG- of Ragas-evaluaties.
+
 ## Gebruikt en waarom
 
 De gebruikte technieken, redenen en lesbronnen staan in [PROJECTKEUZES.md](PROJECTKEUZES.md). Voor mijn onderdeel is alleen PowerPoint 1 gebruikt. De opdrachtbron is *NLP & LLM Challenge: Agentic Culinary Assistant / Flavor Chef*, pagina's 1–3.
 
-## Gebruik van AI en wat ik nog moet doen
+## Afwerking na de MVP-review
 
-Voor mijn deel heb ik Codex gebruikt bij de implementatie, de testcode, de technische controles en het herschrijven van dit rapport. Bij de andere werkpakketten is Codex ook gebruikt voor code, data, metingen en foutanalyse. De genoemde controles zijn met AI-hulp uitgevoerd.
+**Nieuwe foutgevallen.** De vrije vraag naar recepten zonder zuivel haalde aanvankelijk drie recepten op met het label `bevat zuivel`. Bij “Hoeveel kilogram is 250 gram?” koos de lokale agent de zoekroute. De index gebruikt nu bij expliciete dieetvragen een Qdrant-filter op de bestaande dieettags. Bij een vraag zonder zuivel gebruiken we de veganistische labels als beperkte selectie. De agent herleidt uitgeschreven massa-eenheden tot `g` en `kg` voordat hij de MCP-tool aanroept. Een vraag over één herkend recept gebruikt de gewone bronzoekroute.
 
-Mijn interface is technisch afgerond. Ik moet de code nog zelf nalopen en de demo en uitleg oefenen. Het precieze GenAI-beleid van de opleiding moet nog gecontroleerd worden; de opdracht verwijst daarvoor naar een apart beleid.
 ## 4 december 2026 | Uitbreiding agent-evaluatie en temperatuurinstelling
 
-**Doel.** De agentbenchmark kreeg zeven extra zoekvragen uit `data/retrieval_checks.json`. Ze testen zeven recepten uit de uitgebreide dataset via dezelfde LangGraph-agent, met vaste referentieantwoorden en bronbewijzen. De bestaande 20 vragen blijven behouden; de actuele set telt 27. De aparte `scripts.compare_chunking`-meting sluit deze zeven vragen uit de extra lijst uit op basis van hun ID, zodat ze niet dubbel tellen.
+**Doel.** De agentbenchmark kreeg zeven extra zoekvragen uit `data/retrieval_checks.json`. Ze testen zeven recepten uit de uitgebreide dataset via dezelfde LangGraph-agent, met vaste referentieantwoorden en bronbewijzen. De bestaande 20 vragen blijven behouden; de actuele set telt 27. De aparte `scripts.compare_chunking`-meting sluit deze zeven extra vragen uit de extra lijst uit op basis van hun ID, zodat ze niet dubbel tellen.
 
 **Lokale meting.** `python evaluate_chef.py --output reports/evaluation-expanded-local.json` draaide beide chunkmethodes op de 27 vragen en de 36 recepten. Geen Groq- of Ragas-aanroep is gebruikt.
 
@@ -199,3 +222,60 @@ De fout in de tokenindex betrof de ricottavraag: het recept zat in de opgehaalde
 **Temperatuur als experimentele instelling.** `chef_agent.py` en `evaluate_chef.py` accepteren nu `--temperature` voor door Groq gegenereerde antwoorden. De standaard blijft `0`. De router en de Ragas-beoordelaar blijven op `0`, zodat een vergelijking alleen de antwoordgeneratie varieert. Gebruik dezelfde vragen, modelversie en index voor de runs; bewaar iedere uitvoer onder een eigen bestandsnaam en herhaal elke instelling vanwege variatie in modelantwoorden. Een live vergelijking van temperaturen `0`, `0.3` en `0.7` is nog niet uitgevoerd omdat er tijdens deze fase geen `GROQ_API_KEY` beschikbaar was. De lokale benchmark hierboven zegt niets over het effect van temperatuur.
 
 **Bijdrage en controles.** Codex voegde de zeven testgevallen, de temperatuurinstelling en een gesimuleerde controle toe die verifieert dat de router op 0 blijft terwijl de antwoordtemperatuur verandert. De lokale benchmark, chunkvergelijking, repositorycontrole, whitespacecontrole, zes integratietests en twaalf interfacetests slaagden. De live modeluitkomst en Ragas-scores bij wisselende temperaturen vragen nog om controle met een geldige sleutel.
+
+### Parent-child chunking
+
+**27 november 2026.** De gebruiker koos parent-child als derde te testen methode. Codex hielp met implementatie, controlevragen, uitvoering en rapportering. PowerPoint 1, dia 33, gaf het principe. Per ingrediënt, bereidingsstap, vervanging of overzicht bewaren we een klein zoekfragment. Qdrant groepeert resultaten per receptsectie. Elk van de maximaal drie resultaten geeft de volledige sectie terug, met het best passende kleine fragment als uitleg van de match.
+
+### Meting en resultaat
+
+De [herhaalcommando's](VOORTGANG.md#uitgebreide-receptendataset) gebruiken alle 36 recepten, het bestaande embeddingmodel en Qdrant. De drie methodes kregen dezelfde 18 oorspronkelijke vragen en daarna [zes vragen over meerdere stappen](../data/parent_child_checks.json). Beide tests zochten zonder receptfilter. De score telt vragen waarvoor de fragmenten samen al het afgesproken bewijs bevatten. Contextlengte is het gemiddelde aantal tekens van de teruggegeven tekst. De zoektijd is de mediaan van drie herhalingen per vraag en daarna de mediaan over de vragen. Die tijd omvat query-embedding en zoeken in een warme index.
+
+| Methode | Indexfragmenten | Bestaande vragen met bewijs in top 3 | Meerstapsvragen met bewijs in top 3 | Contexttekens per vraag, bestaand / meerstaps | Zoektijd, bestaand / meerstaps |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Op tokenlengte | 106 | 13/18 | 3/6 | 772 / 743 | 20,51 / 29,37 ms |
+| Per receptonderdeel | 133 | 14/18 | 3/6 | 548 / 536 | 20,28 / 30,41 ms |
+| Parent-child | 423 | 16/18 | 5/6 | 816 / 801 | 40,39 / 44,80 ms |
+
+Bij *Hoe lang rust het deeg voor de koulourakia, en op welke temperatuur bak ik de koekjes?* vond parent-child eerst stap 2 met **60 minuten rusttijd**. Het resultaat gaf de volledige bereidingssectie terug, inclusief stap 3 met **150 °C**. Zo stond het volledige bewijs op plek 1. Met receptsecties kwam al het bewijs pas samen op plek 3 en met tokenchunks op plek 4.
+
+De vraag naar de twee waterhoeveelheden in de curry kreeg met parent-child pas op plek 5 het volledige bewijs als de zoeker alle recepten mocht doorzoeken. Met het bestaande receptfilter in de agent gaf de gevonden bereidingssectie wel **45 ml en 375 ml** terug. Ook bij parent-child bleef de bloemkoolvervanging buiten de top 10 van de zoektest zonder filter.
+
+**Keuze.** Receptsecties blijven de standaard. Parent-child is lokaal beschikbaar als experiment. De extra zoekdekking gaat samen met gemiddeld ongeveer 49% meer tekst. Deze test meet bronbewijs en lokale zoektijd. Een live vergelijking van de gegenereerde antwoorden, prompttokens en Ragas-scores staat nog open.
+
+**Gecontroleerd.** Alle drie de indexen zijn opgebouwd. Iedere oudersectie komt maximaal één keer in de resultaten voor. Het receptfilter beperkt de resultaten, een onbekende recept-ID geeft een lege lijst en de bestaande MCP-route schaalt 420 ml water nog steeds naar 735 ml. De repositorycontrole en `git diff --check` zijn uitgevoerd.
+
+**Volgende fasen.** Noteer per fase de datum, het projectwerk onder de naam van de projectauteur, de gemaakte keuze en het testresultaat. Vermeld eventueel GenAI-gebruik apart en werk de MVP-checklist bij.
+
+**Zoekvergelijking.** De 36 recepten en de vaste 20 agentvragen zijn behouden. De zoekvergelijking zonder receptfilter kreeg vier vragen over andere recepten. Receptsecties vonden volledig bewijs in de top drie bij 19/23 vragen. Bij tokenchunks was dat 17/23. Op de vier nieuwe vragen was het 4/4 met secties en 3/4 met tokens. Voor de melk in de wentelteefjes leverden tokenchunks binnen de opgehaalde tien fragmenten geen volledig bewijs. Het resultaat zegt iets over deze vraagset en over de keuze van chunking bij gelijkblijvende embeddings.
+
+**Lokale en live controle.** Beide methodes haalden lokaal en live 20/20 verwachte routes en 6/6 verwachte MCP-uitkomsten. Volledig bewijs in de top drie bleef 11/12 met tokens en 12/12 met secties. De verse Groq-antwoorden zijn met Codex naast de referenties gelegd. Bij secties kwamen de gevraagde kernfeiten bij alle twaalf vragen overeen. Bij tokenchunks bleef de ricottahoeveelheid buiten de top drie en het model meldde dat de gevonden informatie ontoereikend was. Op de watervraag gebruikten beide methodes de bronregel met 420 ml. Alle twaalf schermtests, zeven gesimuleerde Groq-protocoltests en zeven lokale integratietests slaagden. De vier echte Groq-schermcontroles gaven 4 porties, 735 ml water, 0,25 kg en drie verschillende veganistische receptsuggesties. De ruwe uitkomsten staan lokaal in `reports/mvp-afwerking-*.json`.
+
+### Volledige Ragas-beoordeling met Ollama
+
+We legden de 20 live agentantwoorden per methode vast met `openai/gpt-oss-20b` op Groq. De beoordelaars op Groq bereikten hun tokenlimiet. Daarom beoordeelden we de bewaarde antwoorden en bronfragmenten lokaal met Ragas 0.4.4 en `qwen3.5:4b-q4_K_M` via Ollama. Voor beide chunkmethodes gebruikten we dezelfde twaalf bronvragen, dezelfde referenties en dezelfde beoordelaar. De [meetprocedure](VOORTGANG.md#live-benchmark-met-groq-en-ragas) hervatte de laatste vraag en bewaarde alle eerdere scores.
+
+| Ragas-metriek | Tokenchunks | Receptsecties |
+| --- | ---: | ---: |
+| Context Precision | 0,7222 (12/12) | 0,8055 (12/12) |
+| Context Recall | 0,9167 (12/12) | 1,0000 (12/12) |
+| Faithfulness | 0,8542 (12/12) | 0,8750 (12/12) |
+
+Receptsecties scoren in deze run hoger op alle drie de metrieken. De verschillen horen bij deze twaalf bronvragen en deze lokale beoordelaar. De eerdere Groq-run gebruikte een ander beoordelaarsmodel en had gedeeltelijke dekking. De bron- en antwoordcontrole blijft belangrijk naast de modelscore. Bij de marmitakovraag komt **75 ml olijfolie** bijvoorbeeld rechtstreeks uit de ingrediëntenlijst. Het volledige lokale meetbestand is `reports/mvp-afwerking-ragas-ollama.json`.
+
+## GenAI Disclosure
+
+De opleiding vraagt in *GenAI Policy*, pp. 1–2, om het functionele gebruik en de schrijfondersteuning afzonderlijk te vermelden, echte prompts op te nemen en de controles en eigen keuzes toe te lichten. Deze verantwoording gaat over Flavor Chef. De teamleden dragen samen de verantwoordelijkheid voor de ingediende code, cijfers en uitleg.
+
+**Code en data.** Ik heb Codex gebruikt bij de implementatie van de Streamlit-interface, de weergave van agentstate en de tests en demo voor werkpakket 4. Binnen het groepswerk heeft Codex ook voorstellen en code geleverd voor de eerste RAG-demo, dataverwerking, delen van de agent, evaluatiehulpen en foutanalyse. Bij deze afwerking hielp Codex met het dieetfilter, de eenheidsherkenning, het hervatten van Ragas en de nieuwe regressiegevallen. De concrete keuzes en bijdragen zijn per werkpakket beschreven in [de projectoverdracht](PROJECTKEUZES.md). Ieder teamlid licht bij de eindcontrole ook zijn eigen rechtstreeks geschreven en nagekeken onderdelen toe.
+
+**Tekst.** Ik heb Codex gebruikt om de voortgangstekst en testresultaten te structureren, het projectrapport en de handleiding te herschrijven en de [oefenvragen](VERDEDIGING.md) op te stellen. De cijfers in de technische secties zijn uit uitgevoerde tests en bewaarde meetbestanden overgenomen. De voorbeeldmodus is als simulatie gemarkeerd.
+
+**Representatieve prompts uit het project.**
+
+1. “alles moet volgens de powerpoints zijn. Het is belangrijk simpele dingen te gebruiken want ik moet ze kunnen uitleggen.” Dit fragment stuurde het ontwerp naar de vrijgegeven lesstof en korte, verdedigbare stappen.
+2. “Belangrijk, maak een markdown document met wat er gebeurd is en wat in totaal volgens de opdracht nog moet gebeuren. We gaan voor die 85 procent mvp zoda we alles goed kunnen uitleggen. Ook is het belangrijk een overzichtelijk rapport te maken. Dat moet duidelijk zijn en niet te ingewikkeld. Ook niet met heel veel tekst gwn duidelijk” Dit stuurde de scope en vorm van het rapport.
+3. “voor de mvp, bekijk ons project nu. Is dat goed? hoeveel gaan we halen dan? Bekijk het grondig” Dit leidde tot een audit van de actuele versie en gerichte vragen buiten de vaste testset.
+4. “doe alles nu” Dit verwees naar drie voorgestelde vervolgstappen uit die audit, namelijk Ragas afwerken, de gevonden regressies aanpakken en de verdediging voorbereiden.
+
+**Kritische controle en scope.** We behouden de scope van de MVP en gebruiken PowerPoint 1 als lesbasis. De bestaande agent blijft deterministisch rekenen via MCP. De eerdere Ragas-beoordeling gaf het antwoord van 795 ml een hoge Faithfulness-score. De vergelijking met 420 ml in de ingrediëntenlijst maakte de fout zichtbaar. We controleerden ook dat de vaste testset 20 vragen behoudt en dat resultaten met verschillende beoordelaars hun dekking en herkomst tonen. Ik doe voor de verdediging de persoonlijke code-review en oefen de demo nog zelf. Tijdens die controle houdt ieder teamlid bij welke wijzigingen het zelfstandig kan uitleggen en verifiëren.
