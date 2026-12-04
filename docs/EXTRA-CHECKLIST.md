@@ -30,7 +30,7 @@ Per uitbreiding worden de belangrijkste implementatiestappen, testresultaten en 
 
 - [ ] Implementeer en test aanvullende controles voor voedselveiligheid en kruisbesmetting.
 - [ ] Integreer NeMo Guardrails daadwerkelijk in de agent en evalueer het effect.
-- [ ] Voer de volledige veiligheidstestset opnieuw uit en documenteer de resultaten in het [projectrapport](RAPPORT.md#eerste-implementatie-van-safety-rails).
+- [ ] Voer de volledige veiligheidstestset opnieuw uit en documenteer de resultaten in het [projectrapport](RAPPORT.md#aanvullende-veiligheidsregels).
 
 **Opmerking:** de uitgevoerde allergietests controleren de Python-functie rechtstreeks. Ze bewijzen niet dat de volledige agent allergenen in alle situaties veilig detecteert. De huidige implementatie blijft een prototype.
 

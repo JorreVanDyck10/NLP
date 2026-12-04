@@ -1,10 +1,10 @@
 # Flavor Chef | Oefenen voor de verdediging
 
-[Terug naar de documentatie](README.md) · [Interface starten](LOKALE-INTERFACE.md) · [Meetresultaten](RAPPORT.md) · [GenAI-verantwoording](RAPPORT.md#genai-disclosure)
+[Terug naar de documentatie](README.md) · [Interface starten](LOKALE-INTERFACE.md) · [Meetresultaten](RAPPORT.md) · [GenAI-verantwoording](RAPPORT.md#genai-verantwoording)
 
 ## Demo in drie minuten
 
-Oefen één keer in Groq-modus en één keer in lokale modus. Houd het [verslag van de eerdere fout](RAPPORT.md#wat-er-fout-ging) open, zodat je de diagnose ook kan uitleggen wanneer het huidige antwoord correct is.
+Oefen één keer in Groq-modus en één keer in lokale modus. Houd het [verslag van de eerdere fout](RAPPORT.md#3-evaluatie-en-foutanalyse) open, zodat je de diagnose ook kan uitleggen wanneer het huidige antwoord correct is.
 
 | Stap | Wat ik toon | Wat ik zeg |
 | --- | --- | --- |

@@ -14,7 +14,7 @@ Flavor Chef is een kookassistent die recepten opzoekt en ingrediënthoeveelheden
 - **Recepten zoeken.** `recipe_search.py` maakt met LlamaIndex en een meertalig FastEmbed-model twee lokale Qdrant-indexen. Splitsen op tokenlengte levert 17 fragmenten op. Splitsen per receptonderdeel levert 20 fragmenten op. Beide indexen geven fragmenten met een bronlink en een overeenkomstscore terug.
 - **Agent en MCP.** `chef_agent.py` gebruikt LangGraph voor de gespreksroute, receptzoekroute, directe rekentoolroute en de gecombineerde zoek- en rekentoolroute. `scale_server.py` biedt de MCP-tool `scale_ingredients` via stdio aan. De agent rekende onder meer 420 ml water voor vier porties om naar 735 ml voor zeven porties.
 - **Evaluatie.** Deze referentiemeting bevat 18 vragen met verwachte routes, referentieantwoorden en waar relevant controleerbare bronfragmenten of MCP-uitkomsten. `evaluate_chef.py` vergelijkt de twee chunkmethodes. De volledige lokale referentiemeting staat in `reports/baseline.json`.
-- **Telemetrie.** `--telemetry` toont de responstijd van de agent. Met `--groq` registreert de code ook prompttokens, antwoordtokens en de tijd tot het eerste zichtbare antwoordfragment. De latere live Groq- en Ragas-proef op de drie proefrecepten staat in het [projectrapport](RAPPORT.md#eerste-proef-met-drie-recepten).
+- **Telemetrie.** `--telemetry` toont de responstijd van de agent. Met `--groq` registreert de code ook prompttokens, antwoordtokens en de tijd tot het eerste zichtbare antwoordfragment. De actuele evaluatie en interface-metingen staan in het [projectrapport](RAPPORT.md#3-evaluatie-en-foutanalyse) en de [interface-sectie](RAPPORT.md#4-lokale-interface-en-metingen).
 
 ### Lokale referentiemeting
 
@@ -56,7 +56,7 @@ $env:RAGAS_JUDGE_MODEL = 'qwen/qwen3.8-27b'
 .\.venv\Scripts\python.exe evaluate_chef.py --score-report reports/mvp-afwerking-groq.json --output reports/mvp-afwerking-ragas.json
 ```
 
-Het ingestelde beoordelaarsmodel is hetzelfde als bij de [nulmeting op 36 recepten](RAPPORT.md#evaluatie-met-36-recepten). `scored` en `total` geven het aantal gescoorde en verwachte bronvragen per metriek aan. De eerste stap bewaart de live antwoorden, bronnen en agentmetingen. De tweede beoordeelt de bewaarde vragen voor beide strategieën om beurten en schrijft na elke beoordeling de voortgang. Bij onvolledige dekking eindigt ze met code 2. Herneem met hetzelfde beoordelaarsmodel en geef het Ragas-bestand als invoer én uitvoer mee. De opgeslagen scores, antwoorden en bronfragmenten blijven behouden. Gebruik `--groq --case curry-water --case lasagne-ricotta` voor een korte live agentcontrole. De meetuitvoer blijft lokaal. [Groq-limieten](https://console.groq.com/docs/rate-limits)
+Het ingestelde beoordelaarsmodel is hetzelfde als bij de [nameting op 36 recepten](RAPPORT.md#3-evaluatie-en-foutanalyse). `scored` en `total` geven het aantal gescoorde en verwachte bronvragen per metriek aan. De eerste stap bewaart de live antwoorden, bronnen en agentmetingen. De tweede beoordeelt de bewaarde vragen voor beide strategieën om beurten en schrijft na elke beoordeling de voortgang. Bij onvolledige dekking eindigt ze met code 2. Herneem met hetzelfde beoordelaarsmodel en geef het Ragas-bestand als invoer én uitvoer mee. De opgeslagen scores, antwoorden en bronfragmenten blijven behouden. Gebruik `--groq --case curry-water --case lasagne-ricotta` voor een korte live agentcontrole. De meetuitvoer blijft lokaal. [Groq-limieten](https://console.groq.com/docs/rate-limits)
 
 Bij een Groq-limiet kan dezelfde agentuitvoer lokaal worden beoordeeld met Ragas. Start Ollama en zorg dat `qwen3.5:4b-q4_K_M` beschikbaar is. Gebruik een eigen scorebestand per beoordelaar. Voor de lokale beoordelingsstap volstaat de eerder opgeslagen Groq-uitvoer. [Ollama-compatibiliteit](https://docs.ollama.com/api/openai-compatibility)
 
@@ -67,8 +67,8 @@ $env:RAGAS_JUDGE_MODEL = 'qwen3.5:4b-q4_K_M'
 
 ### Uitgebreide receptendataset
 
-De agent gebruikt 36 recepten. Bouw de zoekindexen opnieuw met `recipe_search.py build` wanneer de recepten of de indexindeling wijzigen. De [vaste agentbenchmark](../data/evaluation.json) bevat 20 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` vergelijkt de 12 zoekvragen met positief bronbewijs en 11 aanvullende zoekvragen, zonder recept- of dieetfilter. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de [eerdere zoekvergelijking](RAPPORT.md#receptendataset-en-chunking) staan bij de projectdocumentatie.
+De agent gebruikt 36 recepten. Bouw de zoekindexen opnieuw met `recipe_search.py build` wanneer de recepten of de indexindeling wijzigen. De [vaste agentbenchmark](../data/evaluation.json) bevat 20 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` vergelijkt de 12 zoekvragen met positief bronbewijs en 11 aanvullende zoekvragen, zonder recept- of dieetfilter. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de [zoekvergelijking](RAPPORT.md#1-receptendataset-en-chunking) staan bij de projectdocumentatie.
 
 ### Volgende stappen
 
-Oefen de portievraag, het herschalen van de curry, een uitgeschreven eenheidsconversie en de Broncontrole. Neem de eigen code-review en de [GenAI-verantwoording](RAPPORT.md#genai-disclosure) mee. [Draaiboek en oefenvragen](VERDEDIGING.md)
+Oefen de portievraag, het herschalen van de curry, een uitgeschreven eenheidsconversie en de Broncontrole. Neem de eigen code-review en de [GenAI-verantwoording](RAPPORT.md#genai-verantwoording) mee. [Draaiboek en oefenvragen](VERDEDIGING.md)
