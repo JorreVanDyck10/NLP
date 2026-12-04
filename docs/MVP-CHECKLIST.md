@@ -26,7 +26,7 @@ De aanvullende functies en resultaten staan in [EXTRA-CHECKLIST.md](EXTRA-CHECKL
 
 ## 3. Evaluatie · 20%
 
-- [x] Leg 20 controlevragen vast en controleer de referenties tegen de recepten, de portieberekeningen en de g ↔ kg-conversie.
+- [x] Leg 27 controlevragen vast en controleer de referenties tegen de recepten, de portieberekeningen en de g ↔ kg-conversie. Zeven nieuwe zoekvragen dekken aanvullende recepten.
 - [x] Meet beide chunkmethodes lokaal en controleer per vraag de route, opgehaalde bronnen, tooluitkomst en het antwoord.
 - [x] Meet Context Precision, Context Recall en Faithfulness live met Ragas en vergelijk de antwoorden met de referenties. Ragas scoorde negen van de elf zoekvragen per methode op de drie proefrecepten. De [foutanalyse](RAPPORT.md#eerste-proef-met-drie-recepten) behandelt de overige vragen.
 - [x] Breid de agent-evaluatie uit met vragen over de nieuwe recepten. Controleer ook of de agent het juiste recept ophaalt als het gevraagde detail ontbreekt.

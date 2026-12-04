@@ -104,3 +104,11 @@ Het rapport bevat mijn bijdrage in de ik-vorm en het gezamenlijke werk in de wij
 | Verdere validatie | De eerste UI-tests brachten beperkingen aan het licht bij promptinjecties en allergeendetectie. Verdere tests en verbeteringen zijn nodig voordat de veiligheidscontroles als betrouwbaar kunnen worden beschouwd. |
 
 De huidige implementatie is een eerste veiligheidslaag en geen volledige beveiligingsoplossing. Vooral de detectie van promptinjecties, allergenen en voedselveiligheidsrisico's vraagt verdere uitwerking. De installatie van NeMo Guardrails betekent op zichzelf niet dat de bibliotheek al actief controles uitvoert.
+
+## 4 december 2026 | Evaluatievragen en antwoordtemperatuur
+
+| Wat gebruiken we? | Waarvoor en waarom? |
+| --- | --- |
+| 27 agentvragen op de uitgebreide dataset | De oorspronkelijke 20 vragen blijven behouden; zeven zoekvragen uit de uitgebreide receptset voegen vaste bronbewijzen en antwoordfeiten toe. Zo zijn lokale retrieval en latere Groq-antwoorden op dezelfde gevallen te vergelijken. [Evaluatievragen](../data/evaluation.json) · [Methode en resultaten](RAPPORT.md#evaluatie-uitbreiding-en-temperatuurinstelling) |
+| Zeven zoekvragen uit `retrieval_checks.json` in de agentbenchmark | Zo testen we ook nieuwe recepten via de volledige LangGraph-agent en niet alleen via de losse chunkvergelijking. De vaste referenties en bronbewijzen laten zien of een fout bij routering, retrieval of antwoord zit. [Evaluatievragen](../data/evaluation.json) · [Benchmark](../evaluate_chef.py) |
+| Instelbare antwoordtemperatuur, standaard `0` | `--temperature` geldt alleen voor gegenereerde Groq-antwoorden. Routering en Ragas-beoordeling blijven op `0`, zodat een temperatuurvergelijking de antwoordgeneratie varieert. De lesbasis is het evaluatiewerkpakket; er is geen afzonderlijke lesdia voor deze API-instelling. De live vergelijking op dezelfde vragen staat nog open omdat hier geen Groq-sleutel beschikbaar was. [Agent](../chef_agent.py) · [Uitvoeren](VOORTGANG.md#live-benchmark-met-groq-en-ragas) |

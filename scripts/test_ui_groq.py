@@ -1,5 +1,6 @@
 """Groq-protocol en UI samen testen met gesimuleerde HTTP-responsen, zonder sleutel."""
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -54,6 +55,35 @@ class GroqInterfaceTests(unittest.TestCase):
         ]
         data = "".join(f"data: {json.dumps(event)}\n\n" for event in events) + "data: [DONE]\n\n"
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=data)
+
+    def test_answer_temperature_varies_without_changing_router_temperature(self):
+        requests = []
+
+        def handler(request):
+            body = json.loads(request.content)
+            requests.append(body)
+            if body.get("response_format"):
+                return httpx.Response(200, json={
+                    "choices": [{"message": {"content": '{"route":"search"}'}}],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 4},
+                })
+            events = [
+                {"choices": [{"delta": {"content": "Bak de yoghurtcake 45 minuten op 200 °C."}}]},
+                {"choices": [], "usage": {"prompt_tokens": 80, "completion_tokens": 12}},
+            ]
+            data = "".join(f"data: {json.dumps(event)}\n\n" for event in events) + "data: [DONE]\n\n"
+            return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=data)
+
+        async def ask():
+            async with chef_agent.groq_client(
+                "gesimuleerde-testkey", transport=httpx.MockTransport(handler),
+            ) as client:
+                agent = chef_agent.build_agent(client, temperature=0.4)
+                return await chef_agent.invoke_agent(agent, "Hoe lang bak ik de yoghurtcake?")
+
+        state = asyncio.run(ask())
+        self.assertEqual(state["route"], "search")
+        self.assertEqual([request["temperature"] for request in requests], [0, 0.4])
 
     def test_search_uses_real_agent_and_displays_stream_measurements(self):
         app = self.app(self.response)

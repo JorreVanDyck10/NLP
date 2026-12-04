@@ -65,9 +65,13 @@ $env:RAGAS_JUDGE_MODEL = 'qwen3.5:4b-q4_K_M'
 .\.venv\Scripts\python.exe evaluate_chef.py --score-report reports/mvp-afwerking-groq.json --ollama-judge --output reports/mvp-afwerking-ragas-ollama.json
 ```
 
+Voor Ragas bij een andere antwoordtemperatuur voeg je bijvoorbeeld `--temperature 0.3` toe aan `evaluate_chef.py --ragas`; de beoordelaar zelf blijft op 0.
+
+Met `--temperature` kun je de antwoordgeneratie vergelijken, bijvoorbeeld `--groq --temperature 0 --output reports/groq-t0.json` en `--groq --temperature 0.3 --output reports/groq-t03.json`. De router en Ragas-beoordelaar blijven op temperatuur 0; zo verandert alleen de formulering van antwoorden. Gebruik in elke run dezelfde vragen en herhaal elke instelling vanwege variatie in modelantwoorden. De agentbenchmark bevat nu 27 vragen, waarvan zeven extra zoekvragen over recepten uit de uitgebreide dataset.
+
 ### Uitgebreide receptendataset
 
-De agent gebruikt 36 recepten. Bouw de zoekindexen opnieuw met `recipe_search.py build` wanneer de recepten of de indexindeling wijzigen. De [vaste agentbenchmark](../data/evaluation.json) bevat 20 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` vergelijkt de 12 zoekvragen met positief bronbewijs en 11 aanvullende zoekvragen, zonder recept- of dieetfilter. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de [eerdere zoekvergelijking](RAPPORT.md#receptendataset-en-chunking) staan bij de projectdocumentatie.
+De agent gebruikt nu 36 recepten. Bouw na een wijziging in de dataset beide indexen opnieuw met `recipe_search.py build`. De [actuele agentbenchmark](../data/evaluation.json) bevat 27 vragen. `python -m scripts.compare_chunking --output reports/chunking-local.json` meet de 19 zoekvragen met positief bronbewijs; de zeven extra vragen uit `retrieval_checks.json` zijn ook opgenomen in de agentbenchmark en tellen niet dubbel. De [bronvermeldingen](../data/README.md#herkomst-van-de-agentrecepten) en de resultaten van de [eerdere zoekvergelijking](RAPPORT.md#receptendataset-en-chunking) staan bij de projectdocumentatie.
 
 Voor de vergelijking met parent-child chunking bouw je ook de experimentele index. Gebruik dezelfde virtuele omgeving en voer de commando's uit vanuit de repository-root.
 
