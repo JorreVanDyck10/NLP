@@ -172,6 +172,30 @@ De live agentrun leverde voor beide strategieën alle antwoorden en tussenresult
 
 **Regressie.** Twaalf schermtests, zeven Groq-protocoltests en zes integratietests met de echte lokale zoekfunctie en MCP-server slaagden. De gecombineerde lokale vraag “Zoek de curry en schaal die naar 7 porties” toont de route, drie fragmenten en `scale_ingredients` met **735 ml**.
 
+## Eerste implementatie van Safety Rails
+
+Na de MVP-afwerking hebben we een eerste veiligheidslaag toegevoegd aan Flavor Chef. Het doel is om bepaalde onveilige of niet-relevante vragen tegen te houden en gevoelige informatie niet zomaar in antwoorden te tonen.
+
+De controles staan in een aparte module, [safety_rails.py](../safety_rails.py), en zijn gekoppeld aan de uitvoeringsketen in [chef_agent.py](../chef_agent.py).
+
+De implementatie bestaat uit drie onderdelen:
+
+- **Invoercontrole:** controleert lege en te lange vragen, herkent een beperkte reeks patronen voor promptinjecties en blokkeert bepaalde vragen buiten het kookdomein.
+- **Uitvoercontrole:** controleert op lege of te lange antwoorden en op enkele patronen die op API-sleutels of privésleutels kunnen wijzen.
+- **Allergeencontrole:** vergelijkt herkende allergieën in de vraag met ingrediënten die in het gegenereerde antwoord voorkomen. Bij een mogelijke overeenkomst wordt het antwoord vervangen door een waarschuwing.
+
+### Testresultaten en beperkingen
+
+De eerste controles via de interface toonden dat de allergieherkenning niet alle formuleringen opving. Daarom is de patroonherkenning in `safety_rails.py` uitgebreid met verschillende natuurlijke formuleringen voor acht allergenengroepen. Bij aanvullende rechtstreekse tests werden vier natuurlijke allergieformuleringen correct geblokkeerd en werden vier gewone of veilige antwoorden correct doorgelaten. Ook vijf aanvullende tests voor noten, pinda, gluten, ei en soja werden correct geblokkeerd. Deze tests controleren de Python-functie rechtstreeks en bewijzen niet dat de volledige agent in alle situaties allergenen veilig detecteert. De inhoudelijke juistheid van alle opgehaalde recepten is evenmin volledig geëvalueerd.
+
+De patroonherkenning voor promptinjecties is eveneens beperkt. Ze zoekt naar vooraf vastgelegde tekstpatronen en is geen volledige bescherming tegen nieuwe of anders geformuleerde aanvallen. De uitvoercontrole controleert ook niet alle mogelijke vormen van gevoelige informatie.
+
+Er is nog geen volledige controle op voedselveiligheid, kruisbesmetting of veilige bewaartijden. Een waarschuwing of ontbrekende blokkering mag daarom niet worden beschouwd als bewijs dat een recept veilig is voor iemand met een allergie.
+
+NeMo Guardrails 0.25.0 is toegevoegd aan de Python-afhankelijkheden en geïnstalleerd. De bibliotheek is op dit moment nog niet actief geïntegreerd in de agent. De huidige controles zijn eigen Python-functies.
+
+Deze implementatie is een eerste prototype. De resultaten tonen dat verdere ontwikkeling en uitgebreidere tests nodig zijn voordat we de veiligheidslaag als betrouwbaar kunnen beschouwen. De resultaten van deze tests maken geen deel uit van de eerdere RAG- of Ragas-evaluaties.
+
 ## Gebruikt en waarom
 
 De gebruikte technieken, redenen en lesbronnen staan in [PROJECTKEUZES.md](PROJECTKEUZES.md). Voor mijn onderdeel is alleen PowerPoint 1 gebruikt. De opdrachtbron is *NLP & LLM Challenge: Agentic Culinary Assistant / Flavor Chef*, pagina's 1–3.

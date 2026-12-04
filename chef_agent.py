@@ -17,6 +17,13 @@ from mcp.client.stdio import stdio_client
 
 from recipe_search import ROOT, RecipeSearch, load_recipes
 
+from safety_rails import (
+    check_input,
+    check_output,
+    check_allergens,
+    safe_rejection,
+)
+
 
 ROUTES = ("search", "scale_recipe", "scale_quantity", "convert_quantity", "chat")
 PORTION_PAIR = re.compile(r"\bvan\s+(-?\d+)\s+(?:(?:porties?|personen)\s+)?(?:naar|tot)\s+(-?\d+)(?![\w.,])", re.I)
@@ -396,14 +403,18 @@ def build_agent(groq=None, strategy="sections"):
 async def invoke_agent(agent, question, on_update=None):
     start = perf_counter()
     initial = {"question": question, "trace": [], "llm_calls": []}
+
     if on_update is None:
         state = await agent.ainvoke(initial)
     else:
-        # Dezelfde graph en reducers als ainvoke; values geeft de volledige state
-        # na elke stap, zonder lijsten met trace/modelmetingen zelf samen te voegen.
         async for state in agent.astream(initial, stream_mode="values"):
-            on_update({**state, "latency_ms": round((perf_counter() - start) * 1000, 2)})
+            on_update({
+                **state,
+                "latency_ms": round((perf_counter() - start) * 1000, 2),
+            })
+
     state["latency_ms"] = round((perf_counter() - start) * 1000, 2)
+
     return state
 
 
@@ -417,10 +428,50 @@ def groq_client(api_key, *, transport=None):
 
 
 async def run(question, api_key, on_update=None):
+    input_result = check_input(question)
+
+    if not input_result.allowed:
+        return {
+            "question": question,
+            "answer": safe_rejection(input_result.reason),
+            "trace": ["safety_rail: input geblokkeerd"],
+            "llm_calls": [],
+            "latency_ms": 0,
+        }
+
     if api_key is None:
-        return await invoke_agent(build_agent(), question, on_update)
-    async with groq_client(api_key) as client:
-        return await invoke_agent(build_agent(client), question, on_update)
+        state = await invoke_agent(
+            build_agent(),
+            input_result.text,
+            on_update,
+        )
+    else:
+        async with groq_client(api_key) as client:
+            state = await invoke_agent(
+                build_agent(client),
+                input_result.text,
+                on_update,
+            )
+
+    output_result = check_output(state.get("answer", ""))
+
+    if not output_result.allowed:
+        state["answer"] = output_result.text
+        state.setdefault("trace", []).append("safety_rail: output geblokkeerd")
+        return state
+
+    allergen_result = check_allergens(
+        input_result.text,
+        output_result.text,
+    )
+
+    if not allergen_result.allowed:
+        state["answer"] = allergen_result.text
+        state.setdefault("trace", []).append("safety_rail: allergeen gedetecteerd")
+    else:
+        state["answer"] = allergen_result.text
+
+    return state
 
 
 def main():
