@@ -50,6 +50,6 @@ De percentages hieronder zijn de gewichten van de beoordelingscriteria. De verei
 
 ## 5. Proces en GenAI · 10%
 
-- [x] Werk het [projectrapport](RAPPORT.md) bij met de uitkomsten van de MVP-review en de controles.
+- [x] Werk het [projectrapport](RAPPORT.md) bij met de uitkomsten van de MVP-review en de controles. Op 4 december is de tekst zakelijk ingekort en opgemaakt; eerdere metingen blijven in de bijlage beschikbaar.
 - [x] Lees het GenAI-beleid van de opleiding en documenteer de AI-bijdrage, prompts, controles en scopekeuzes. [GenAI Disclosure](RAPPORT.md#genai-disclosure)
 - [ ] Controleer de eigen bijdrage en oefen de demo en code-uitleg zonder AI. Toon een foutgeval en leg uit waar het misliep. [Oefendraaiboek](VERDEDIGING.md)

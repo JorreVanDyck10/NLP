@@ -17,9 +17,9 @@ Bijgewerkt op **27 november 2026**. `main` bevat de agent, MCP-server, 36 recept
 
 ## Overnemen en bijhouden
 
-**Mijn bijdrage is werkpakket 4, de lokale interface en demo.** Dit onderdeel is technisch afgerond met hulp van Codex. Mijn [deel van het rapport](RAPPORT.md#mijn-bijdrage-lokale-interface-en-demo) beschrijft de keuzes en controles. Mijn eigen code-review en demo-oefening blijven open.
+**De bijdrage van persoon 4 is de lokale interface en demo.** Dit onderdeel is technisch afgerond met hulp van Codex. Het [rapportonderdeel](RAPPORT.md#lokale-interface-en-demo) beschrijft de keuzes en controles. De persoonlijke code-review en demo-oefening blijven open.
 
-Het rapport bevat mijn bijdrage in de ik-vorm en het gezamenlijke werk in de wij-vorm. De opdracht-pdf beschrijft de MVP en de rubric op pagina's 1–3. Het aparte document *GenAI Policy* bepaalt welke onderdelen in de [GenAI-verantwoording](RAPPORT.md#genai-disclosure) thuishoren.
+Op 4 december 2026 is het rapport zakelijk herschreven, zonder ik-vorm. De hoofdtekst bevat aanpak, actuele resultaten, foutanalyse, conclusie en AI-verantwoording. Eerdere metingen en gebruikte prompts staan in inklapbare onderdelen. De opdracht-pdf beschrijft de MVP en rubric op pagina's 1–3; de bestaande verantwoording volgens *GenAI Policy* is behouden.
 
 1. Haal `main` op, lees de installatie voor jouw onderdeel en maak je taakbranch volgens de onderhoudsafspraken. [Startpunt](../README.md) · [Onderhoudsafspraken](../CONTRIBUTING.md)
 2. Gebruik de controle uit je werkpakket om je wijziging te verifiëren. Gebruik bij het vergelijken dezelfde vragen en noteer het corpus en de instellingen. De gedeelde meetresultaten staan in het rapport. [Projectrapport](RAPPORT.md)
