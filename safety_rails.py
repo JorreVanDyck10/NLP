@@ -227,4 +227,3 @@ def check_allergens(question: str, answer: str) -> SafetyResult:
             )
 
     return SafetyResult(True, answer)
-
