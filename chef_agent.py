@@ -59,6 +59,7 @@ class ChefState(TypedDict, total=False):
     question: str
     route: str
     recipe_id: str
+    context_recipe_id: str
     base: int
     target: int
     quantity: str
@@ -213,6 +214,20 @@ def build_agent(groq=None, strategy="sections", temperature=0.0):
         target_match = PORTION_TARGET.search(question)
         measured = QUANTITY.search(question) if pair else None
         scaling = bool(SCALE_INTENT.search(question) or pair or (matches and target_match))
+        if (
+            recipe_id is None
+            and not unknown_recipe
+            and state.get("context_recipe_id")
+            and (
+                scaling
+                or re.search(
+                    r"\b(?:dit|deze|dat|die|er\s+in|daar\s+in|erin|daarin|hetzelfde|dezelfde|ermee|daarmee)\b",
+                    question,
+                    re.IGNORECASE,
+                )
+            )
+        ):
+            recipe_id = state.get("context_recipe_id")
         conversion = conversion_input(question) if not scaling else {}
         converting = not scaling and (CONVERSION_INTENT.search(question) or (
             conversion and {conversion["from_unit"], conversion["to_unit"]} <= MASS_UNITS
@@ -254,6 +269,8 @@ def build_agent(groq=None, strategy="sections", temperature=0.0):
             route = "scale_quantity"
         elif recipe_id and scaling:
             route = "scale_recipe"
+        elif recipe_id:
+            route = "search"
         elif (matches or unknown_recipe or diet) and not scaling:
             route = "search"
         trace = [f"router ({'Groq' if groq else 'lokaal'}): {proposed}"]
@@ -404,9 +421,12 @@ def build_agent(groq=None, strategy="sections", temperature=0.0):
     return graph.compile()
 
 
-async def invoke_agent(agent, question, on_update=None):
+async def invoke_agent(agent, question, on_update=None, context_recipe_id=None):
     start = perf_counter()
     initial = {"question": question, "trace": [], "llm_calls": []}
+
+    if context_recipe_id:
+        initial["context_recipe_id"] = context_recipe_id
 
     if on_update is None:
         state = await agent.ainvoke(initial)
@@ -431,7 +451,7 @@ def groq_client(api_key, *, transport=None):
     )
 
 
-async def run(question, api_key, on_update=None, temperature=0.0):
+async def run(question, api_key, on_update=None, temperature=0.0, context_recipe_id=None):
     input_result = check_input(question)
 
     if not input_result.allowed:
@@ -448,6 +468,7 @@ async def run(question, api_key, on_update=None, temperature=0.0):
             build_agent(),
             input_result.text,
             on_update,
+            context_recipe_id=context_recipe_id,
         )
     else:
         async with groq_client(api_key) as client:
@@ -455,6 +476,7 @@ async def run(question, api_key, on_update=None, temperature=0.0):
                 build_agent(client, temperature=temperature),
                 input_result.text,
                 on_update,
+                context_recipe_id=context_recipe_id,
             )
 
     output_result = check_output(state.get("answer", ""))

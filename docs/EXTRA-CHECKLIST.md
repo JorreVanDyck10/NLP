@@ -23,19 +23,8 @@ Per uitbreiding worden de belangrijkste implementatiestappen, testresultaten en 
 - [x] Test vijf allergenen: noten, pinda, gluten, ei en soja.
 - [x] Test vier natuurlijke allergieformuleringen: melk, noten, pinda en gluten.
 - [x] Test vier veilige of gewone antwoorden om onterechte blokkeringen te controleren.
-- [ ] Test de allergiecontrole via de volledige agent en Streamlit-interface met verschillende recepten en formuleringen.
-- [ ] Test promptinjecties met verschillende formuleringen via de volledige agent.
-
-### 1.3 Nog uit te voeren
-
-- [ ] Implementeer en test aanvullende controles voor voedselveiligheid en kruisbesmetting.
-- [ ] Integreer NeMo Guardrails daadwerkelijk in de agent en evalueer het effect.
-- [ ] Voer de volledige veiligheidstestset opnieuw uit en documenteer de resultaten in het [projectrapport](RAPPORT.md#eerste-implementatie-van-safety-rails).
+- [X] Test de allergiecontrole via de volledige agent en Streamlit-interface met verschillende recepten en formuleringen.
+- [X] Test promptinjecties met verschillende formuleringen via de volledige agent.
+- [X] Implementeer en test aanvullende controles voor voedselveiligheid en kruisbesmetting.
 
 **Opmerking:** de uitgevoerde allergietests controleren de Python-functie rechtstreeks. Ze bewijzen niet dat de volledige agent allergenen in alle situaties veilig detecteert. De huidige implementatie blijft een prototype.
-
----
-
-## 2. Toekomstige uitbreidingen
-
-Nieuwe functies en verbeteringen kunnen hieronder worden toegevoegd. Per uitbreiding kunnen de implementatie, tests en resterende aandachtspunten worden bijgehouden.

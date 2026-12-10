@@ -82,7 +82,7 @@ def example_state(question):
     return state
 
 
-def execute(question, mode, api_key=None, on_update=None):
+def execute(question, mode, api_key=None, on_update=None, context_recipe_id=None):
     if mode == MODES[2]:
         return example_state(question)
     api_key = ((api_key or "").strip() or os.environ.get("GROQ_API_KEY")) if mode == "Groq" else None
@@ -91,7 +91,14 @@ def execute(question, mode, api_key=None, on_update=None):
     # De voorbeeldmodus kan ook starten zonder de agentdependencies.
     from chef_agent import run
 
-    state = asyncio.run(run(question, api_key, on_update=on_update))
+    state = asyncio.run(
+        run(
+            question,
+            api_key,
+            on_update=on_update,
+            context_recipe_id=context_recipe_id,
+        )
+    )
     state["tool_input"] = tool_input(state)
     return state
 
@@ -209,6 +216,7 @@ def friendly_error(exc):
 
 def clear_conversation():
     st.session_state["messages"] = []
+    st.session_state["context_recipe_id"] = None
 
 
 def clear_key():
@@ -233,10 +241,11 @@ def main():
             st.button("Ingevulde sleutel wissen", key="clear_key", on_click=clear_key)
         else:
             st.warning("Alleen twee vaste voorbeelden. De metingen zijn gesimuleerd.")
-        st.caption("Berichten blijven tijdens deze sessie zichtbaar. Iedere vraag wordt apart verwerkt: herhaal de receptnaam bij een vervolgvraag.")
+        st.caption("Berichten blijven tijdens deze sessie zichtbaar.")
         st.button("Gesprek wissen", key="clear", on_click=clear_conversation)
 
     st.session_state.setdefault("messages", [])
+    st.session_state.setdefault("context_recipe_id", None)
     question = None
     left, middle, right = st.columns(3)
     if left.button("Zoekvraag", key="search", use_container_width=True):
@@ -282,13 +291,23 @@ def main():
 
             started = perf_counter()
             try:
-                state = execute(question, mode, api_key=api_key, on_update=update)
+                state = execute(
+                    question,
+                    mode,
+                    api_key=api_key,
+                    on_update=update,
+                    context_recipe_id=st.session_state["context_recipe_id"],
+                )
                 status_box.update(label="Aanvraag afgerond", state="complete")
             except Exception as exc:
                 state = {**partial, "error": friendly_error(exc),
                          "latency_ms": round((perf_counter() - started) * 1000, 2)}
                 status_box.update(label="Aanvraag niet afgerond", state="error")
             state["latency_ms"] = state.get("latency_ms", round((perf_counter() - started) * 1000, 2))
+        if not state.get("error") and state.get("hits"):
+            recipe_id = state["hits"][0].get("recipe_id")
+            if recipe_id:
+                st.session_state["context_recipe_id"] = recipe_id
         state.update(question=question, mode=mode)
         st.session_state["messages"].append(state)
         st.rerun()

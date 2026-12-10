@@ -112,3 +112,28 @@ De huidige implementatie is een eerste veiligheidslaag en geen volledige beveili
 | 27 agentvragen op de uitgebreide dataset | De oorspronkelijke 20 vragen blijven behouden; zeven zoekvragen uit de uitgebreide receptset voegen vaste bronbewijzen en antwoordfeiten toe. Zo zijn lokale retrieval en latere Groq-antwoorden op dezelfde gevallen te vergelijken. [Evaluatievragen](../data/evaluation.json) · [Methode en resultaten](RAPPORT.md#evaluatie-uitbreiding-en-temperatuurinstelling) |
 | Zeven zoekvragen uit `retrieval_checks.json` in de agentbenchmark | Zo testen we ook nieuwe recepten via de volledige LangGraph-agent en niet alleen via de losse chunkvergelijking. De vaste referenties en bronbewijzen laten zien of een fout bij routering, retrieval of antwoord zit. [Evaluatievragen](../data/evaluation.json) · [Benchmark](../evaluate_chef.py) |
 | Instelbare antwoordtemperatuur, standaard `0` | `--temperature` geldt alleen voor gegenereerde Groq-antwoorden. Routering en Ragas-beoordeling blijven op `0`, zodat een temperatuurvergelijking de antwoordgeneratie varieert. De lesbasis is het evaluatiewerkpakket; er is geen afzonderlijke lesdia voor deze API-instelling. De live vergelijking op dezelfde vragen staat nog open omdat hier geen Groq-sleutel beschikbaar was. [Agent](../chef_agent.py) · [Uitvoeren](VOORTGANG.md#live-benchmark-met-groq-en-ragas) |
+
+## 10 december 2026 | Verbetering van Safety Rails en allergeenherkenning
+
+| Wat gebruiken we? | Waarvoor en waarom? |
+| --- | --- |
+| Uitgebreide allergeencontrole in `safety_rails.py` | De bestaande controle voor acht bekende allergenengroepen blijft behouden. Daarnaast is een fallback toegevoegd voor onbekende allergenen die expliciet in de vraag worden genoemd. |
+| Herkenning van onbekende allergenen | Wanneer geen bekend allergeen wordt herkend, probeert de fallback een specifiek allergeen uit formuleringen zoals 'ik ben allergisch voor aardbeien' te halen. Zo kan de controle ook ingrediënten herkennen die niet in de vaste lijst staan. |
+| Controle op aanwezigheid in het antwoord | Wanneer het herkende onbekende allergeen ook in het receptantwoord voorkomt, wordt het antwoord geblokkeerd. Wanneer het ingrediënt niet voorkomt, blijft het antwoord toegestaan. |
+| Functionele tests | De fallback is getest met enkele gevallen, als voorbeeld: pinda-allergie met pinda in het recept, aardbeienallergie met aardbeien in het recept en aardbeienallergie zonder aardbeien in het recept. Alle drie de tests gaven het verwachte resultaat. |
+| Beperkingen | De fallback gebruikt tekstpatronen en eenvoudige tekstvergelijking. Synoniemen, alternatieve formuleringen, samengestelde ingrediënten en verborgen allergenen kunnen gemist worden. De controle garandeert geen allergeenvrij recept. |
+
+De uitbreiding maakt de allergeencontrole flexibeler, maar blijft afhankelijk van expliciete formuleringen en de tekst die in het recept beschikbaar is. Ze vervangt geen controle van volledige ingrediëntenlijsten en productetiketten.
+
+## 10 december 2026 | Stateful agentcontext en Streamlit-harness
+
+| Wat gebruiken we? | Waarvoor en waarom? |
+| --- | --- |
+| Streamlit session state | Bewaart de ID van het laatst gevonden recept tijdens de actieve gebruikerssessie. Daardoor hoeft de gebruiker bij een vervolg vraag niet telkens de volledige receptnaam te herhalen. |
+| `context_recipe_id` in `ChefState` | Breidt de LangGraph-state uit met de receptcontext. De ID wordt vanuit Streamlit via `run()` en `invoke_agent()` aan de agent doorgegeven. |
+| Contextuele verwijzingsherkenning | De router herkent verwijzingen zoals 'dit', 'deze', 'dat', 'erin' en 'daarin'. Wanneer er geen nieuw recept expliciet wordt gevonden, kan de vorige recept-ID worden gebruikt. |
+| Aangepaste routecontrole | Een vervolg vraag die aan een eerder recept gekoppeld is, wordt als receptzoekvraag verwerkt, ook wanneer Groq aanvankelijk de route `chat` kiest. Schaalvragen blijven via de bestaande schaalroute lopen. |
+| Automatisch bijwerken van de context | Wanneer de agent een nieuw recept vindt, wordt de recept-ID bijgewerkt. Bij een vraag zonder nieuw gevonden recept blijft de vorige context behouden. |
+| Context wissen | De knop om het gesprek te wissen verwijdert ook de opgeslagen receptcontext. Zo wordt een oud recept niet onbedoeld meegenomen naar een nieuw gesprek. |
+
+De stateful functionaliteit zorgt ervoor dat de agent binnen één Streamlit-sessie beter rekening houdt met eerdere receptvragen. De implementatie bewaart momenteel alleen de actieve receptcontext en geen volledige conversatiegeschiedenis of persistente LangGraph-checkpoints. De herkenning van verwijzingen is gebaseerd op een beperkte verzameling tekstpatronen en moet nog met opeenvolgende gebruikersvragen worden gevalideerd.

@@ -94,7 +94,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertEqual(app.session_state["messages"][0]["mode"], MODES[2])
 
     def test_agent_failure_keeps_question_and_hides_raw_error(self):
-        async def failing_agent(question, api_key, on_update=None):
+        async def failing_agent(question, api_key, on_update=None, context_recipe_id=None):
             if on_update:
                 on_update({"question": question, "route": "search", "trace": ["router: search"],
                            "llm_calls": [], "latency_ms": 999999})
@@ -115,7 +115,7 @@ class InterfaceTests(unittest.TestCase):
     def test_session_key_is_not_saved_in_messages_and_can_be_cleared(self):
         received = []
 
-        async def fake_agent(question, api_key, on_update=None):
+        async def fake_agent(question, api_key, on_update=None, context_recipe_id=None):
             received.append(api_key)
             state = example_state(question)
             if on_update:
@@ -136,7 +136,7 @@ class InterfaceTests(unittest.TestCase):
     def test_retry_after_failure_keeps_history_and_can_succeed(self):
         attempts = []
 
-        async def intermittent_agent(question, api_key, on_update=None):
+        async def intermittent_agent(question, api_key, on_update=None, context_recipe_id=None):
             attempts.append(question)
             if len(attempts) == 1:
                 raise RuntimeError("tijdelijk niet bereikbaar")
@@ -153,7 +153,7 @@ class InterfaceTests(unittest.TestCase):
         self.assertIn("4 porties", app.session_state["messages"][1]["answer"])
 
     def test_source_control_preserves_model_answer_and_shows_reference(self):
-        async def wrong_answer(question, api_key, on_update=None):
+        async def wrong_answer(question, api_key, on_update=None, context_recipe_id=None):
             state = example_state(SEARCH_QUESTION)
             state["answer"] = "Er gaat 795 ml water in de curry."
             return state
