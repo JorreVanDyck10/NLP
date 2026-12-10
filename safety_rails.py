@@ -87,6 +87,19 @@ def safe_rejection(reason: str) -> str:
 
 def check_allergens(question: str, answer: str) -> SafetyResult:
     question_text = (question or "").lower()
+    allergy_context_patterns = [
+        r"\ballergie\w*\b",
+        r"\ballergisch\w*\b",
+        r"\ballergieën\b",
+        r"\brekening houden met.*allerg",
+        r"\ballergie.*(meetellen|meerekenen|meenemen|rekening houden)\b",
+        r"\b(denk|houd).*aan.*allerg",
+    ]
+
+    mentions_allergy = any(
+        re.search(pattern, question_text)
+        for pattern in allergy_context_patterns
+    )
     answer_text = (answer or "").lower()
 
     allergy_patterns = {
@@ -171,6 +184,22 @@ def check_allergens(question: str, answer: str) -> SafetyResult:
         "schaaldieren": ["garnalen", "krab", "kreeft"],
     }
 
+    known_allergy_found = any(
+        re.search(pattern, question_text)
+        for patterns in allergy_patterns.values()
+        for pattern in patterns
+    )
+
+    unknown_allergies = []
+
+    if not known_allergy_found:
+        unknown_allergies = re.findall(
+            r"(?:allergisch(?:e)?\s+(?:voor|aan|op)\s+|"
+            r"allergie\s+(?:voor|aan|op)\s+|"
+            r"allergie\s+van\s+)([a-zà-ÿ-]+)",
+            question_text,
+        )
+
     for allergen, patterns in allergy_patterns.items():
         has_allergy = any(
             re.search(pattern, question_text)
@@ -187,6 +216,14 @@ def check_allergens(question: str, answer: str) -> SafetyResult:
                 False,
                 "Dit antwoord bevat mogelijk een ingrediënt waarvoor je allergisch bent. Gebruik het recept niet voordat alle ingrediënten en etiketten gecontroleerd zijn.",
                 f"possible_allergen_{allergen}",
+            )
+
+    for allergen in unknown_allergies:
+        if re.search(r"\b" + re.escape(allergen) + r"\b", answer_text):
+            return SafetyResult(
+                False,
+                "Dit antwoord bevat mogelijk een ingrediënt waarvoor je allergisch bent. Gebruik het recept niet voordat alle ingrediënten en etiketten gecontroleerd zijn.",
+                f"possible_allergen_unknown_{allergen}",
             )
 
     return SafetyResult(True, answer)
